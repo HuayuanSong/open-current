@@ -9,6 +9,7 @@ export const POLICY = Object.freeze({
   collectionRefreshAfter: 90 * MINUTE,
   collectionAlertAfter: 150 * MINUTE,
   europeSourceAlertAfter: 240 * MINUTE,
+  maxQueueAge: 60 * MINUTE,
   cooldown: 45 * MINUTE,
   maxAttempts: 3,
 });
@@ -158,11 +159,16 @@ function headers(token) {
   };
 }
 
-async function activeRun(workflow, token, fetcher) {
-  const responses = await Promise.all(ACTIVE_STATUSES.map((status) => request(
-    `${API}${workflow}/runs?branch=main&status=${status}&per_page=1`,
-    { headers: headers(token) }, fetcher,
-  )));
+async function activeRun(workflow, token, fetcher, now) {
+  const responses = await Promise.all(ACTIVE_STATUSES.map((status) => {
+    const query = new URLSearchParams({ branch: "main", status, per_page: "1" });
+    if (status === "queued" || status === "requested") {
+      // GitHub can leave a run in the queue for days without starting a job.
+      const since = new Date(now - POLICY.maxQueueAge).toISOString().split(".")[0] + "Z";
+      query.set("created", `>=${since}`);
+    }
+    return request(`${API}${workflow}/runs?${query}`, { headers: headers(token) }, fetcher);
+  }));
   for (const result of responses) {
     if (!Number.isInteger(result?.total_count) || result.total_count < 0
         || !Array.isArray(result.workflow_runs)
@@ -184,7 +190,7 @@ async function recover(workflow, inputs, budget, persist, now, token, fetcher) {
   try {
     if ((budget.attempts || 0) >= POLICY.maxAttempts) return { action: "recovery_exhausted" };
     if (budget.lastAttemptAt && now - budget.lastAttemptAt < POLICY.cooldown) return { action: "cooldown" };
-    const active = await activeRun(workflow, token, fetcher);
+    const active = await activeRun(workflow, token, fetcher, now);
     if (active) return { action: "workflow_busy", runUrl: `https://github.com/HuayuanSong/open-current/actions/runs/${active.id}` };
     budget.attempts = (budget.attempts || 0) + 1;
     budget.lastAttemptAt = now;

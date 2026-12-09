@@ -8,6 +8,8 @@ Checks run at minutes **04, 19, 34 and 49 UTC**. The watchdog can recover a publ
 
 If the last imported European collection is 90 minutes old, the watchdog checks GitHub for a completed artifact or an active collector. A fresh artifact triggers publication. An overdue collector can be dispatched independently. Source timestamps exceeding normal provider lag trigger alerts while the collector keeps its normal pacing.
 
+Queued or requested GitHub runs reserve one hour from creation before the watchdog can dispatch a replacement. Running jobs and runs waiting on concurrency or approval continue to block duplicate dispatches. Recovery uses the existing retry limits for both publication and European collection.
+
 The Durable Object serializes checks, records attempts before dispatch and limits retries to three per outage with a 45-minute cooldown. It keeps seven days of checks. Alerts cover a publication over two hours old, a baseline or regional wind issue over three hours old, an imported European collection over 150 minutes old, and delayed provider readings. The Danish source threshold is two hours. The European threshold is a four-hour median across countries with generation readings after a recent collection. Missing health metadata and exhausted recovery attempts are recorded separately.
 
 An alert dispatches `watchdog-alert.yml`, a deliberately failing GitHub Actions

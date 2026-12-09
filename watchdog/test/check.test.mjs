@@ -61,6 +61,28 @@ for (const status of ["in_progress", "queued", "pending", "waiting", "requested"
   });
 }
 
+test("an abandoned queue entry allows recovery while a fresh queue entry or a running job still blocks it", async () => {
+  for (const [status, age, expected] of [
+    ["queued", 2 * POLICY.maxQueueAge, "recovery_dispatched"],
+    ["requested", 2 * POLICY.maxQueueAge, "recovery_dispatched"],
+    ["queued", POLICY.maxQueueAge, "workflow_busy"],
+    ["in_progress", 2 * POLICY.maxQueueAge, "workflow_busy"],
+  ]) {
+    const mock = source(payload(NOW, 90));
+    const fetcher = (url, init) => {
+      const params = new URL(url).searchParams;
+      if (params.get("status") !== status) return mock.fetcher(url, init);
+      const created = params.get("created");
+      if (created) assert.match(created, /^>=/);
+      const matches = !created || NOW - age >= Date.parse(created.slice(2));
+      return Response.json({ total_count: +matches, workflow_runs: matches ? [{ id: 123 }] : [] });
+    };
+    const result = await check(env, store(), NOW, fetcher);
+    assert.equal(result.action, expected, status);
+    assert.equal(mock.dispatches().length, expected === "recovery_dispatched" ? 1 : 0);
+  }
+});
+
 test("ambiguous dispatch failures still consume cooldown and bounded attempt budget", async () => {
   const mock = source(payload(NOW, 70), { dispatchError: true });
   const s = store();
