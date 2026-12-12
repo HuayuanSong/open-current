@@ -13,8 +13,10 @@ Queued or requested GitHub runs reserve one hour from creation before the watchd
 The Durable Object serializes checks, records attempts before dispatch and limits retries to three per outage with a 45-minute cooldown. It keeps seven days of checks. Alerts cover a publication over two hours old, a baseline or regional wind issue over three hours old, an imported European collection over 150 minutes old, and delayed provider readings. The Danish source threshold is two hours. The European threshold is a four-hour median across countries with generation readings after a recent collection. Missing health metadata and exhausted recovery attempts are recorded separately.
 
 An alert dispatches `watchdog-alert.yml`, a deliberately failing GitHub Actions
-run with an explanation. Alert delivery is deduplicated per incident and retries
-are bounded. **Email delivery depends on the owner's GitHub Actions notification
+run with an explanation. The watchdog tracks publication and forecast outages
+separately from collection and source delays. A source warning cannot suppress a
+later publication alert. Each has bounded retries and one alert per incident.
+**Email delivery depends on the owner's GitHub Actions notification
 settings**. Authentication failure can also prevent alert delivery; `/health`
 and Cloudflare error logs expose that failure.
 

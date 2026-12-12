@@ -97,6 +97,25 @@ test("ambiguous dispatch failures still consume cooldown and bounded attempt bud
   assert.equal(mock.alerts().length, 1);
 });
 
+test("an ongoing provider alert cannot suppress a later publication outage", async () => {
+  const s = store();
+  const data = payload();
+  data.sources.energinet.DK1.power = NOW - 180 * MINUTE;
+  const mock = source(data);
+  const run = minutes => check(env, s, NOW + minutes * MINUTE, mock.fetcher);
+  assert.equal((await run(0)).reason, "source_delayed");
+  assert.equal((await run(135)).reason, "publication_stale");
+  await run(150);
+  assert.equal(mock.alerts().length, 2);
+  // The publisher recovers while the original upstream incident continues.
+  Object.assign(data, payload(NOW + 165 * MINUTE));
+  data.sources.energinet.DK1.power = NOW;
+  assert.equal((await run(165)).reason, "source_delayed");
+  assert.equal(mock.alerts().length, 2);
+  await run(300);
+  assert.equal(mock.alerts().length, 3);
+});
+
 test("a fresh snapshot restores the recovery budget", async () => {
   const s = store();
   s.save({ attempts: 3, lastAttemptAt: NOW, alertSent: true, alertAttempts: 3 });

@@ -278,16 +278,25 @@ export async function check(env, store, now = Date.now(), fetcher = fetch) {
   result.reason = (result.action === "recovery_exhausted" || result.collection?.action === "recovery_exhausted") ? "recovery_exhausted"
     : result.health?.reason || (state.healthFailures >= 2 ? "health_unavailable" : null);
 
-  if (result.reason && env.GITHUB_TOKEN && !state.alertSent
-      && (!state.lastAlertAttemptAt || now - state.lastAlertAttemptAt >= POLICY.cooldown)
-      && (state.alertAttempts || 0) < POLICY.maxAttempts) {
-    state.lastAlertAttemptAt = now;
-    state.alertAttempts = (state.alertAttempts || 0) + 1;
+  // A prolonged upstream delay must not silence a later Pages outage.
+  // Retain the existing upstream alert state across Worker upgrades.
+  const publicationProblem = result.health?.reason === "publication_stale"
+    || result.health?.reason === "forecast_stale" || result.health?.reason === "wind_forecast_stale"
+    || result.action === "recovery_exhausted" || result.reason === "health_unavailable";
+  if (result.health && !result.health.publicationStale && !publicationProblem) {
+    delete state.publicationAlert;
+  }
+  const alert = publicationProblem ? (state.publicationAlert ||= {}) : state;
+  if (result.reason && env.GITHUB_TOKEN && !alert.alertSent
+      && (!alert.lastAlertAttemptAt || now - alert.lastAlertAttemptAt >= POLICY.cooldown)
+      && (alert.alertAttempts || 0) < POLICY.maxAttempts) {
+    alert.lastAlertAttemptAt = now;
+    alert.alertAttempts = (alert.alertAttempts || 0) + 1;
     store.save(state);
     try {
       await dispatch("watchdog-alert.yml", { reason: result.reason, checked_at: result.checkedAt },
         env.GITHUB_TOKEN, fetcher);
-      state.alertSent = true;
+      alert.alertSent = true;
       result.alert = "github_workflow_dispatched";
     } catch (error) {
       result.alert = "delivery_failed";
