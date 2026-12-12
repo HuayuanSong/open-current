@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import verify_publication as publication
 import forecast_checkpoint as checkpoint
+import workflow_runs
 
 
 class PublicationTests(unittest.TestCase):
@@ -55,6 +56,20 @@ class PublicationTests(unittest.TestCase):
             errors = publication.check_once(self.manifest, "https://example.test/open-current")
         self.assertEqual(len(errors), 1)
         self.assertIn("data/forecasts.json: public checksum differs", errors[0])
+
+    def test_rerun_finishing_last_supplies_the_checkpoint(self):
+        runs = [
+            {"databaseId": 3, "updatedAt": "2026-12-09T11:17:20Z"},
+            {"databaseId": 2, "updatedAt": "2026-12-09T10:51:52Z"},
+            {"databaseId": 1, "updatedAt": "2026-12-09T11:20:56Z"},
+        ]
+        with patch.object(workflow_runs.subprocess, "run") as query:
+            query.return_value.stdout = json.dumps(runs)
+            self.assertEqual(workflow_runs.latest_success("owner/repo", "pages.yml"), "1")
+            command = query.call_args.args[0]
+            self.assertGreaterEqual(int(command[command.index("--limit") + 1]), len(runs))
+            query.return_value.stdout = "[]"
+            self.assertIsNone(workflow_runs.latest_success("owner/repo", "pages.yml"))
 
     def test_older_archive_cannot_bootstrap_a_new_publication(self):
         target = self.site / "target"

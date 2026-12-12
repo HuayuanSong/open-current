@@ -84,8 +84,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Collect fresh Danish readings without waiting for Europe
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh)
-        run: python -u scripts/fetch.py --days 1 --source denmark
+        if: github.event_name != 'workflow_dispatch' || inputs.refresh
+        run: python -u scripts/fetch.py --days ${{ github.event_name == 'push' && 7 || 1 }} --source denmark
       - name: Normalize the refreshed readings
         run: python scripts/normalize.py
       - name: Issue forecasts and evaluate previously issued outlooks

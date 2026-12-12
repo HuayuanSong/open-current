@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "24,54 * * * *"
   workflow_dispatch:
+    inputs:
+      recover_history:
+        description: Recollect the full seven-day history after a publication outage
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Collect paced European feeds independently of forecasts
-        run: python -u scripts/fetch.py --days 1 --source europe
+        run: python -u scripts/fetch.py --days ${{ inputs.recover_history && 7 || 1 }} --source europe
       - name: Package raw feeds and checksums
         run: python scripts/europe_snapshot.py package
       - uses: actions/upload-artifact@v4

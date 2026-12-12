@@ -186,10 +186,12 @@ it never waits for a collection still in progress. Fresh Danish readings and
 forecast inputs are fetched on the short path. Only the publisher deploys the
 site, and its runs remain serialized to preserve issued forecasts. Failed or
 older European collections retain the previously published data and source times.
-A code-only push restores the latest deployed electricity snapshot, imports any
-new completed European collection, and refreshes forecast inputs.
+A push restores the latest deployed snapshot, imports the newest completed
+European collection and refreshes seven days of Danish readings. After an outage,
+the European collector's manual `recover_history` option requests seven days
+from each provider using the usual request pacing.
 
-Forecast inference runs in GitHub Actions on CPU; Pages serves the resulting JSON. It uses the development-selected blend of tree, linear, weather MLP, Chronos-2 and TinyTimeMixer models, with frozen weights and no scheduled retraining. Two isolated Python 3.12 environments keep model dependencies compatible. An immutable, checksummed GitHub Release stores model weights, and the published site preserves 35 days of issued forecasts across runner cache eviction. Models refresh only when a new source hour or weather run is available. Failed updates keep the previous forecast and its original issue time.
+Forecast inference runs in GitHub Actions on CPU. Pages serves the resulting JSON. It uses the development-selected blend of tree, linear, weather MLP, Chronos-2 and TinyTimeMixer models, with frozen weights and no scheduled retraining. Two isolated Python 3.12 environments keep model dependencies compatible. GitHub Releases store the model weights with checksums pinned in the repository. The published site preserves 35 days of issued forecasts across runner cache eviction. Models refresh only when a new source hour or weather run is available. Failed updates keep the previous forecast and its original issue time.
 
 Standard hosted runners are free for public repositories within applicable GitHub terms. The data pipeline uses the automatically provided GitHub deployment token; source APIs require no credentials. European feed and Pages artifacts are kept for one day. Independent forecast checkpoints are kept for seven days. The website retains seven days of electricity readings and fingerprints frontend assets.
 

@@ -9,6 +9,8 @@ import tarfile
 import tempfile
 from urllib.request import Request, urlopen
 
+from workflow_runs import latest_success
+
 FILES = ("forecast-state.json.gz", "forecasts.json")
 
 
@@ -17,11 +19,9 @@ def github(*args):
 
 
 def download(repo, destination):
-    runs = json.loads(github("run", "list", "--repo", repo, "--workflow", "pages.yml",
-                             "--branch", "main", "--status", "success", "--limit", "1", "--json", "databaseId"))
-    if not runs:
+    run = latest_success(repo, "pages.yml")
+    if run is None:
         raise ValueError("No successful main publication to restore")
-    run = str(runs[0]["databaseId"])
     artifacts = json.loads(github("api", f"repos/{repo}/actions/runs/{run}/artifacts?per_page=100"))["artifacts"]
     available = {a["name"] for a in artifacts if not a["expired"]}
     destination.mkdir(parents=True, exist_ok=True)
@@ -63,6 +63,7 @@ def restore(repo, base, target):
         download(repo, checkpoint)
         verify_live(base, checkpoint)
         # Both files must match before writing either. The build workspace is disposable.
+        target.mkdir(parents=True, exist_ok=True)
         for name in FILES:
             temporary = target / (name + ".tmp")
             temporary.write_bytes((checkpoint / name).read_bytes())

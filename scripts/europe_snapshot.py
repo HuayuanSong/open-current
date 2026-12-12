@@ -16,6 +16,7 @@ import tempfile
 
 from config import COUNTRIES, PRICE_ZONES
 from fetch import CACHE, ROOT, write_json
+from workflow_runs import latest_success
 
 ALLOWED = {f"{endpoint}/{key}.json" for endpoint, keys in (
     ("public_power", COUNTRIES), ("cbpf", COUNTRIES), ("price", PRICE_ZONES)
@@ -80,16 +81,12 @@ def install(bundle, cache=CACHE, index_path=ROOT / "dist/data/index.json", at=No
 
 def download(destination):
     repo = os.environ["GITHUB_REPOSITORY"]
-    result = subprocess.run([
-        "gh", "run", "list", "--repo", repo, "--workflow", "collect-europe.yml",
-        "--branch", "main", "--status", "success", "--limit", "1", "--json", "databaseId",
-    ], check=True, capture_output=True, text=True, timeout=30)
-    runs = json.loads(result.stdout)
-    if not runs:
+    run = latest_success(repo, "collect-europe.yml")
+    if run is None:
         print("No completed European collection yet; retaining published readings.")
         return False
     subprocess.run([
-        "gh", "run", "download", str(runs[0]["databaseId"]), "--repo", repo,
+        "gh", "run", "download", run, "--repo", repo,
         "--name", "europe-feeds", "--dir", str(destination),
     ], check=True, capture_output=True, timeout=45)
     return True
