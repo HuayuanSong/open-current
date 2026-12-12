@@ -112,7 +112,11 @@ def base_payload(state, at, version, error=None, compatible=(), *, both_regions=
     )
     if not latest:
         status = "unavailable"
-    elif error:
+    elif (
+        error
+        or at - pd.Timestamp(latest["issuedAt"]) > pd.Timedelta(hours=2)
+        or pd.Timestamp(latest["times"][-1]) <= at
+    ):
         status = "delayed"
     else:
         status = "ready"

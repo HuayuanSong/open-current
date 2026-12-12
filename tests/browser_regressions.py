@@ -231,7 +231,8 @@ class BrowserRegressions(unittest.TestCase):
             times=[(origin+dt.timedelta(hours=h)).isoformat() for h in range(1,49)])
         for area in ["DK1", "DK2"]: old["areas"][area]["wind"] = [200.] * 48
         old["ranges"]["issuedAt"] = old["issuedAt"]
-        data.update(comparison=old, checkedAt="2026-11-16T14:30:00+00:00")
+        data.update(latest=old, comparison=old, checkedAt="2026-11-16T14:30:00+00:00")
+        self.page.clock.install(time=dt.datetime.fromisoformat(data["checkedAt"]))
         data["observations"] = {area: [dict(time=t, area=area, wind=250., solar=0., load=2000.)
             for t in old["times"][:25]] for area in ["DK1","DK2"]}
         data["performance"]["DK2"]["wind"].update(maeMW=77, forecastHours=48, origins=2)
@@ -287,6 +288,28 @@ class BrowserRegressions(unittest.TestCase):
         expect(self.page.locator('#forecast-range-toggle')).to_be_disabled()
         with self.page.expect_download() as download: self.page.locator('#forecast-download').click()
         self.assertEqual(json.loads(Path(download.value.path()).read_text()), fresh)
+
+    def test_expired_wind_falls_back_to_live_outlook_but_preserves_original_comparison(self):
+        data = fixture("forecasts.json")
+        fallback = data["latest"]
+        end = dt.datetime.fromisoformat(fallback["times"][-1])
+        self.page.clock.install(time=end - dt.timedelta(hours=1))
+        stale = copy.deepcopy(fallback)
+        stale.update(modelVersion="expired-current", ranges={"areas": {}})
+        stale["times"] = [(dt.datetime.fromisoformat(t) - dt.timedelta(days=3)).isoformat() for t in stale["times"]]
+        for key in ("origin", "issuedAt"):
+            stale[key] = (dt.datetime.fromisoformat(stale[key]) - dt.timedelta(days=3)).isoformat()
+        data["windOutlook"] = dict(latest=stale, comparison=stale, status="delayed", observations={})
+        self.page.route("**/data/forecasts.json", lambda route: route.fulfill(json=data))
+        self.load()
+        expect(self.page.locator("#forecast-status")).to_contain_text("Previous wind model")
+        expect(self.page.locator("#forecast-status")).to_contain_text("Current wind model expired")
+        with self.page.expect_download() as download:
+            self.page.locator("#forecast-download").click()
+        self.assertEqual(json.loads(Path(download.value.path()).read_text()), fallback)
+        self.page.locator('[data-forecast-view="comparison"]').click()
+        expect(self.page.locator("#forecast-status")).to_contain_text("Current wind model")
+        expect(self.page.locator("#forecast-range-toggle")).to_be_disabled()
 
     def test_paired_wind_models_share_axes_and_show_both_hourly_values(self):
         data = transition_fixture()

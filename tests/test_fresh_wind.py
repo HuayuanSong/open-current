@@ -173,6 +173,9 @@ class FreshWindTests(unittest.TestCase):
         self.assertEqual(payload["latest"]["modelVersion"], "daily")
         fresh = payload["windOutlook"]
         self.assertEqual(fresh["latest"]["modelVersion"], "test-wind")
+        delayed = publish.payload(state, self.at + pd.Timedelta(hours=49), "daily")
+        self.assertEqual(delayed["windOutlook"]["status"], "delayed")
+        self.assertEqual(delayed["windOutlook"]["latest"], issued)
         self.assertIsNone(fresh["comparison"])
         self.assertIsNone(fresh["rangeValidation"])
         self.assertEqual(fresh["performance"]["DK1"]["wind"]["forecastHours"], 1)

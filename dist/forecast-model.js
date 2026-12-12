@@ -21,8 +21,17 @@ export function matchedObservationCount(payload, area, target) {
     usable(record.areas[area]?.[target]?.[index])).length;
 }
 
-export function viewPayload(payload, area, target, mode = "outlook", preference = "auto") {
+export function expired(record, now = Date.now()) {
+  return Date.parse(record?.times?.at(-1)) <= now;
+}
+
+export function viewPayload(payload, area, target, mode = "outlook", preference = "auto", now = Date.now()) {
   const current = targetPayload(payload, target, area);
+  // A fallback is an outlook only. Never change which issues the comparison scores.
+  if (mode === "outlook" && target === "wind" && expired(current?.latest, now) &&
+      payload?.latest?.areas?.[area]?.wind && Date.parse(payload.latest.times.at(-1)) > now) {
+    return { ...payload, windUpdatePending: true, currentWindExpired: true };
+  }
   if (mode !== "comparison" || target !== "wind" || !payload?.windOutlook) return current;
   const hasPrevious = Boolean(payload.comparison?.areas?.[area]?.wind);
   if (!(payload.windOutlook.latest || payload.windOutlook.latestByArea?.[area])) {
@@ -78,7 +87,7 @@ export function forecastTransition(points, origin) {
 
 export function forecastState(payload, now = Date.now()) {
   if (!payload?.latest) return "unavailable";
-  if (payload.status !== "ready" || now - Date.parse(payload.latest.issuedAt) > 2 * HOUR) return "delayed";
+  if (payload.status !== "ready" || expired(payload.latest, now) || now - Date.parse(payload.latest.issuedAt) > 2 * HOUR) return "delayed";
   return "ready";
 }
 

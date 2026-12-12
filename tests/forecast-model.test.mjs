@@ -14,6 +14,21 @@ test('updated wind uses its own issue, comparison, metrics and ranges without ch
   assert.equal(chartSeries(payload,'DK1','solar','comparison').record,base);
   assert.ok(chartSeries(payload,'DK1','wind').points.every(p=>p.lower===null));
 });
+test('only an unexpired regional outlook replaces expired wind and its metrics, never the comparison',()=>{
+  const past={...record,areas:{DK1:{wind:[10,20]}}};
+  const later={...past,times:['2026-10-27T13:00:00Z','2026-10-27T14:00:00Z']};
+  const windOutlook={latest:later,latestByArea:{DK1:past},comparison:past,performance:{model:'current'}};
+  const payload={latest:later,windOutlook,performance:{model:'previous'}};
+  const now=Date.parse(past.times.at(-1));
+  const view=(mode,at)=>viewPayload(payload,'DK1','wind',mode,'current',at);
+  assert.equal(view('outlook',now-1).latest,past);
+  assert.equal(view('outlook',now).latest,later);
+  assert.equal(view('outlook',now).currentWindExpired,true);
+  assert.equal(view('outlook',now).performance,payload.performance);
+  assert.equal(view('comparison',now).comparison,past);
+  assert.equal(view('outlook',now+2*HOUR).latest,past);
+  assert.equal(forecastState({latest:past,status:'ready'},now),'delayed');
+});
 test('failed first wind update retains the original forecast with a delay status',()=>{
   const payload={status:'ready',latest:record,windOutlook:{latest:null,status:'unavailable',message:'provider failed'}};
   assert.equal(targetPayload(payload,'wind').latest,record);

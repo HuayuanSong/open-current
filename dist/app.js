@@ -1125,7 +1125,7 @@ async function refresh() {
   try {
     const next = await getJSON("data/index.json");
     const first = !index;
-    const changed = first || next.generatedAt !== index.generatedAt;
+    const changed = first || Date.parse(next.generatedAt) > Date.parse(index.generatedAt);
     if (changed) {
       index = next;
       countryCache.clear();

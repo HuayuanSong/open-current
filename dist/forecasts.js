@@ -1,5 +1,6 @@
 import {
   forecastState,
+  expired,
   chartSeries,
   forecastStats,
   forecastTransition,
@@ -110,10 +111,13 @@ function render() {
     );
   } else {
     const missing = selectedPayload.latest.quality?.[state.area]?.filledInputHours || 0;
+    const label = expired(selectedPayload.latest) ? "Update delayed · Forecast expired · Issued"
+      : status === "delayed" ? "Update delayed · Last forecast" : "Forecast issued";
     text(
       "#forecast-status",
-      `${selectedPayload.windUpdatePending ? "Previous wind model · " : ""}${status === "delayed" ? "Update delayed · Last forecast" : "Forecast issued"} ${utc(selectedPayload.latest.issuedAt)}${missing ? ` · ${missing} missing input hours filled from earlier readings` : ""}`,
+      `${selectedPayload.windUpdatePending ? "Previous wind model · " : ""}${label} ${utc(selectedPayload.latest.issuedAt)}${missing ? ` · ${missing} missing input hours filled from earlier readings` : ""}`,
     );
+    if (selectedPayload.currentWindExpired) $("#forecast-status").append(" · Current wind model expired");
   }
   if (!comparing && state.target === "wind" && selectedPayload?.lastAttempt?.status === "waiting-for-source-hour") {
     $("#forecast-status").append(" · Waiting for the next complete source hour");
@@ -239,6 +243,9 @@ function render() {
   const audit = selectedPayload?.rangeValidation?.series?.[state.area]?.[state.target];
   let rangeNote =
     record?.rangeUnavailableReason || "This outlook has no saved prediction range. Ranges are never added to old forecasts.";
+  if (record?.modelVersion === "fresh-wind-2026-11-18" && record.rangeUnavailableReason) {
+    rangeNote = "The current wind model shows point forecasts only. Its prediction ranges did not meet the 80% coverage target consistently across forecast hours.";
+  }
   const undercoverage = hasRange && rangeUndercoverage(live);
   if (hasRange) {
     rangeNote = `${undercoverage ? "Recent observations fall outside this range more often than intended. " : ""}Experimental, 80% target for each hour. ${state.target === "solar" ? "Daylight only; overnight ranges did not pass validation. " : ""}`;
@@ -597,6 +604,10 @@ async function refresh() {
     if (!response.ok) throw new Error(response.status);
     const next = await response.json();
     if (next.schema !== 1) throw new Error("schema");
+    if (Date.parse(next.checkedAt) < Date.parse(payload?.checkedAt)) {
+      render();
+      return;
+    }
     payload = next;
     render();
   } catch {

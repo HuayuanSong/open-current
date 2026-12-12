@@ -1,6 +1,7 @@
 """Forecast journeys, honest failure states, keyboard use and responsive layout."""
 import argparse
 import copy
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -20,7 +21,12 @@ def selected_payload(source,target='wind',area='DK2'):
     if target != 'wind' or not wind:
         return source
     if regional := wind.get('latestByArea',{}).get(area):
-        return {**wind,'latest':regional}
+        wind = {**wind,'latest':regional}
+    if wind.get('latest') and source.get('latest'):
+        end = datetime.fromisoformat(wind['latest']['times'][-1]).timestamp()
+        fallback_end = datetime.fromisoformat(source['latest']['times'][-1]).timestamp()
+        if end <= time.time() < fallback_end:
+            return source
     return wind if wind.get('latest') else source
 
 def has_range(source,area,target):
@@ -65,7 +71,7 @@ def check():
                 present=has_range(source,area,target)
                 expect(page.locator('.forecast-range-band')).to_have_count(int(present))
                 if not present:expect(page.locator('#forecast-range-toggle')).to_be_disabled()
-                live=selected_payload(source,target).get('performance',{}).get(area,{}).get(target,{})
+                live=selected_payload(source,target,area).get('performance',{}).get(area,{}).get(target,{})
                 undercoverage=(live.get('rangeHours',0)>=24 and live.get('rangeOrigins',0)>=3
                     and isinstance(live.get('rangeCoverage'),(int,float)) and live['rangeCoverage']<.75)
                 assert page.locator('#forecast-range-note').evaluate('(el)=>el.classList.contains("undercoverage")')==(undercoverage and present)
@@ -97,7 +103,7 @@ def check():
         if page.locator('[data-forecast-comparison-model="current"]').is_visible():
             page.locator('[data-forecast-comparison-model="current"]').click()
         pair=source.get('windComparison',{}).get('DK2',{}).get('comparison')
-        comparison=pair['current'] if pair else wind.get('comparison')
+        comparison=pair['current'] if pair else (source.get('windOutlook') or source).get('comparison')
         if comparison:
             expect(page.locator('#forecast-timing')).to_contain_text('Comparing the forecast issued')
         else:
