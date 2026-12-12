@@ -2,7 +2,7 @@
 
 **Europe’s electricity, connected.** An independent electricity explorer built from public, unauthenticated APIs, with a static website and a scheduled Python data pipeline.
 
-[Explore Open Current](https://huayuansong.github.io/open-current/)
+[Explore Open Current](https://huayuansong.github.io/open-current/) · [December audit and recovery](docs/code-review-2026-12-12.md)
 
 ## What you can explore
 
@@ -120,6 +120,9 @@ next six hours using recent power readings. Its regional source mixture reduced
 error by about 14% / 13% in a short November replay; this is not a guarantee of
 live accuracy. Solar and demand retain the original model. Wind has its own
 issue archive, source timestamps, comparisons and live error statistics.
+If the current regional wind forecast expires while the previous model still
+covers future hours, the outlook identifies the previous model and shows its
+original forecast. An expired forecast is labelled explicitly.
 
 **Forecast vs actual** opens with the current wind model and observations. Turn on **Show previous model** to compare the forecasts on one scale. Matched forecasts share a reference hour and observed target hours. If no matching issue exists, the switch opens the separately labelled historical forecast. The details report seven-day mean absolute error by region and lead, distinct observed hours and how often each model issued. Downloads retain the selected forecast’s original values and ranges. The 13 December review evaluates whether to retire the optional line in each region. [Review criteria](research/forecasting/fresh_wind/README.md#13-december-public-model-review) · [Review status and results](https://huayuansong.github.io/open-current/data/wind-model-review.json)
 
@@ -129,9 +132,13 @@ five-minute production changes for the next six hours. Timestamped weather-ensem
 means/spreads are collected for conditional range evaluation. Neither the challenger
 nor unvalidated ranges automatically replaces what visitors see.
 
-From 18 November to 2 December 2026, a separate West Denmark trial scores two
-first-hour estimates against the published wind forecast. Each refresh posts
-paired errors in its GitHub Actions summary. [First-hour trial and review](research/forecasting/wind_refinement/README.md#west-denmark-first-hour-trial)
+The [West Denmark first-hour trial](research/forecasting/wind_refinement/README.md#west-denmark-first-hour-trial)
+ended on 2 December 2026. Over 316 paired hours the published forecast had
+62.7 MW mean absolute error. Both alternatives exceeded 74 MW.
+
+The [Chronos-3 West trial](research/forecasting/chronos3_west/README.md)
+compares a fixed blend with the public forecast at two reference hours per
+day. It runs in a separate workflow and cannot change public predictions.
 
 Forecast charts plot hourly averages at the end of each hour; tooltips show the
 covered interval. A faint dotted transition guide joins consecutive observed
@@ -150,7 +157,7 @@ public wind update. Its protocol and old records remain frozen. The public wind
 update also failed its range check, so it shows a point forecast without a band.
 Public charts flag substantial recent undercoverage of their existing ranges.
 
-- `scripts/fetch.py`: three independent queues (generation, physical flows, licensed prices), followed by the faster Energinet feeds; requests paced at least 31 seconds apart per Energy-Charts endpoint; retries honour `Retry-After`.
+- `scripts/fetch.py` runs separate queues for generation, physical flows and licensed prices. Requests are spaced at least 31 seconds apart per Energy-Charts endpoint and retries honour `Retry-After`. The Pages workflow collects Energinet readings independently.
 - `scripts/normalize.py`: source-unit checks, explicit generation classification, missing-value preservation, historical revision merging, sorted UTC timestamps, compact map summaries.
 - `scripts/restore.py`: recovers previous published rolling history before refreshes. Deployments do not commit every data update to Git history.
 - `dist/model.js`: testable time selection and missing-value rules.
@@ -250,9 +257,10 @@ fixture-based regressions for interrupted loads, refresh recovery, price expiry
 and empty forecast comparisons. Set
 `PLAYWRIGHT_EXECUTABLE_PATH` to use an existing Chrome/Chromium executable.
 
-The [November 2026 code review](docs/code-review-2026-11-01.md) records the fixes,
-before/after parity checks and a deferred observation-provenance issue in the
-separate prospective trial.
+The [12 December audit](docs/code-review-2026-12-12.md) covers publication
+recovery, independent model replays, trial coverage and remaining limitations.
+Earlier reviews are available for [1 November](docs/code-review-2026-11-01.md)
+and [18 November](docs/code-review-2026-11-18.md).
 
 ## Attribution and licences
 
