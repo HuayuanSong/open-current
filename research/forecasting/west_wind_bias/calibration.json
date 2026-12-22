@@ -1,0 +1,23 @@
+{
+  "snapshotSHA256": "f98eafbcc11e050d4d014f705a98a6030e8caae6da36690f3698298d0a2bdc7b",
+  "runId": "49045028198",
+  "reviewedAt": "2026-12-13T00:23:00.649143+00:00",
+  "pairs": 250,
+  "bands": [
+    {
+      "start": 1,
+      "end": 6,
+      "offsetMW": 83.67059
+    },
+    {
+      "start": 7,
+      "end": 24,
+      "offsetMW": 232.800241
+    },
+    {
+      "start": 25,
+      "end": 48,
+      "offsetMW": 181.973827
+    }
+  ]
+}

@@ -140,6 +140,11 @@ The [Chronos-3 West trial](research/forecasting/chronos3_west/README.md)
 compares a fixed blend with the public forecast at two reference hours per
 day. It runs in a separate workflow and cannot change public predictions.
 
+The [West Denmark wind bias trial](research/forecasting/west_wind_bias/README.md)
+compares the public forecast and the Chronos-3 blend with and without a fixed
+correction for underprediction. It tracks 112 forecast times over four weeks
+and sends the results to manual review from 21 January 2027.
+
 Forecast charts plot hourly averages at the end of each hour; tooltips show the
 covered interval. A faint dotted transition guide joins consecutive observed
 and forecast hours only when both values are available. It adds no forecast

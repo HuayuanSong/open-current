@@ -1,0 +1,120 @@
+name: West Denmark wind bias trial
+
+on:
+  workflow_run:
+    workflows: ["Refresh Open Current"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Historical parity check or read-only trial report
+        type: choice
+        options: [smoke, review]
+        default: smoke
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  STUDY: research.forecasting.west_wind_bias.workflow
+
+jobs:
+  record:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.task == 'smoke') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        (contains(github.event.workflow_run.updated_at, 'T03:') || contains(github.event.workflow_run.updated_at, 'T09:') ||
+         contains(github.event.workflow_run.updated_at, 'T15:') || contains(github.event.workflow_run.updated_at, 'T21:')) &&
+        (startsWith(github.event.workflow_run.updated_at, '2026-12-') ||
+         startsWith(github.event.workflow_run.updated_at, '2027-01-0') ||
+         startsWith(github.event.workflow_run.updated_at, '2027-01-1'))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    concurrency:
+      group: west-wind-bias-record
+      cancel-in-progress: false
+    env:
+      HF_HUB_OFFLINE: "1"
+      MODE: ${{ github.event_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/west-wind-bias-v1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate the published forecast and its inputs
+        id: evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ github.event.workflow_run.id }}
+        run: |
+          if [[ "$MODE" == workflow_dispatch ]]; then
+            python -m "$STUDY" prepare --smoke
+          else
+            python -m "$STUDY" prepare --source "$SOURCE"
+          fi
+      - name: Install inference dependencies in a dedicated CPU environment
+        if: steps.evidence.outputs.ready == 'true'
+        run: |
+          python -m pip install uv
+          python -m uv venv "$RUNNER_TEMP/venv"
+          python -m uv pip install --python "$RUNNER_TEMP/venv/bin/python" 'torch==2.14.1' --index-url https://download.pytorch.org/whl/cpu
+          python -m uv pip install --python "$RUNNER_TEMP/venv/bin/python" -r research/forecasting/chronos3_west/requirements.txt
+      - name: Generate the four forecasts
+        if: steps.evidence.outputs.ready == 'true'
+        run: |
+          options=()
+          if [[ "$MODE" == workflow_dispatch ]]; then options+=(--smoke); fi
+          "$RUNNER_TEMP/venv/bin/python" -m "$STUDY" issue "${options[@]}"
+      - uses: actions/upload-artifact@v4
+        if: steps.evidence.outputs.ready == 'true'
+        with:
+          name: ${{ steps.evidence.outputs.name }}
+          path: ${{ runner.temp }}/west-wind-bias-v1/forecast.json
+          retention-days: 90
+          if-no-files-found: error
+
+  review:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.task == 'review') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        (startsWith(github.event.workflow_run.updated_at, '2027-01-21') ||
+         startsWith(github.event.workflow_run.updated_at, '2027-01-22') ||
+         startsWith(github.event.workflow_run.updated_at, '2027-01-23'))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    concurrency:
+      group: west-wind-bias-review
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/west-wind-bias-v1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compare all four arms against the same 48 measured hours
+        id: result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event_name }}
+        run: |
+          options=()
+          if [[ "$MODE" == workflow_run ]]; then options+=(--automatic); fi
+          python -m "$STUDY" review "${options[@]}"
+      - uses: actions/upload-artifact@v4
+        if: steps.result.outputs.ready == 'true'
+        with:
+          name: ${{ steps.result.outputs.name }}
+          path: ${{ runner.temp }}/west-wind-bias-v1/review*.json*
+          retention-days: 90
+          if-no-files-found: error
