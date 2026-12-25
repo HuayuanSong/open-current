@@ -39,7 +39,18 @@ def retry_after_seconds(header, fallback):
     return pause if math.isfinite(pause) and pause >= 0 else fallback
 
 
-def fetch_json(url, attempts=4, min_interval=0, before_request=None):
+class QueueExhausted(Exception):
+    """Leave enough time to upload feeds that have already succeeded."""
+
+
+def wait(seconds, deadline):
+    if deadline is not None and time.monotonic() + seconds >= deadline:
+        raise QueueExhausted("remaining collection time too short for provider backoff")
+    if seconds > 0:
+        time.sleep(seconds)
+
+
+def fetch_json(url, attempts=4, min_interval=0, before_request=None, deadline=None):
     for attempt in range(attempts):
         request = urllib.request.Request(
             url,
@@ -59,11 +70,11 @@ def fetch_json(url, attempts=4, min_interval=0, before_request=None):
             pause = retry_after_seconds(
                 error.headers.get("Retry-After", ""), fallback=35 * (attempt + 1)
             )
-            time.sleep(max(1, min_interval, pause) + 1)
+            wait(max(1, min_interval, pause) + 1, deadline)
         except (TimeoutError, urllib.error.URLError):
             if attempt == attempts - 1:
                 raise
-            time.sleep(max(min_interval, 35 * (attempt + 1)))
+            wait(max(min_interval, 35 * (attempt + 1)), deadline)
 
 
 def write_json(path, value):
@@ -81,22 +92,23 @@ def queue(endpoint, keys, query_key, days, interval):
     )
     failures = []
     next_request_at = 0
+    deadline = time.monotonic() + 35 * 60
+    unavailable = 0
 
     def wait_for_slot():
         nonlocal next_request_at
-        remaining = next_request_at - time.monotonic()
-        if remaining > 0:
-            time.sleep(remaining)
+        wait(max(0, next_request_at - time.monotonic()), deadline)
         next_request_at = time.monotonic() + interval
 
-    for key in keys:
+    for index, key in enumerate(keys):
         try:
             params = urllib.parse.urlencode(
                 {query_key: key, "start": start, "end": end}
             )
             data = fetch_json(
-                SOURCE + endpoint + "?" + params, before_request=wait_for_slot
+                SOURCE + endpoint + "?" + params, before_request=wait_for_slot, deadline=deadline
             )
+            unavailable = 0
             if "CC BY 4.0" not in data.get("license", ""):
                 raise ValueError(
                     "No explicit public CC BY 4.0 license; refusing to publish"
@@ -119,6 +131,16 @@ def queue(endpoint, keys, query_key, days, interval):
                     next_request_at = max(next_request_at, time.monotonic() + pause + 1)
             failures.append({"endpoint": endpoint, "key": key, "error": str(error)})
             print(f"{endpoint}/{key}: keeping previous data ({error})", flush=True)
+            # A single broken country should not block other countries. Two
+            # consecutive exhausted 503s mean eight failed calls on this feed.
+            down = isinstance(error, urllib.error.HTTPError) and error.code == 503
+            unavailable = unavailable + 1 if down else 0
+            if unavailable >= 2 or isinstance(error, QueueExhausted):
+                skipped = keys[index + 1:]
+                reason = "repeated HTTP 503" if down else str(error)
+                print(f"{endpoint}: skipping {len(skipped)} remaining feeds ({reason})", flush=True)
+                failures.extend(dict(endpoint=endpoint, key=k, error=reason) for k in skipped)
+                break
     return failures
 
 
@@ -152,9 +174,22 @@ def energinet(days):
     return failures
 
 
+def recovery_days(health_url, now):
+    """Ask for a week on the first successful collection after a long gap."""
+    try:
+        with urllib.request.urlopen(health_url, timeout=8) as response:
+            collected = json.load(response)["europeCollection"]["collectedAt"]
+        if now - datetime.fromisoformat(collected) >= timedelta(hours=23):
+            return 7
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        print(f"Could not check previous collection time ({error}). Using normal window.")
+    return 1
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--days", type=int, default=1)
+    parser.add_argument("--health-url", help="Check the published European collection time for long outages")
     parser.add_argument(
         "--interval",
         type=float,
@@ -172,7 +207,10 @@ def main():
     ]
     failures = []
     if args.source != "denmark":
-        failures.extend(fetch_europe(countries, prices, args.days, args.interval))
+        days = args.days
+        if args.health_url and days == 1:
+            days = recovery_days(args.health_url, datetime.now(timezone.utc))
+        failures.extend(fetch_europe(countries, prices, days, args.interval))
     if args.source != "europe":
         failures.extend(energinet(args.days))
     status_name = "europe-fetch-status.json" if args.source == "europe" else "fetch-status.json"

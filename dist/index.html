@@ -452,6 +452,13 @@
           >
           ·
           <a
+            href="https://www.smard.de/home/datennutzung"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Bundesnetzagentur | SMARD.de</a
+          >
+          ·
+          <a
             href="https://www.energidataservice.dk/"
             target="_blank"
             rel="noopener noreferrer"
@@ -529,9 +536,10 @@
         <h3>Prices are wholesale, not household bills</h3>
         <p>
           Prices are day-ahead prices in EUR/MWh, excluding retail charges and
-          taxes. Multiple bidding zones are shown separately. Only Energy-Charts
-          price zones explicitly licensed for public reuse under CC BY 4.0 are
-          included. Missing price coverage does not mean electricity is free.
+          taxes. Multiple bidding zones are shown separately. We use only
+          zones licensed for public reuse under CC BY 4.0. If Energy-Charts
+          prices are missing, we check the original SMARD data directly.
+          Missing price coverage does not mean electricity is free.
         </p>
         <h3>Sources & licences</h3>
         <ul>
@@ -541,8 +549,16 @@
               target="_blank"
               rel="noopener noreferrer"
               >Fraunhofer ISE / Energy-Charts API</a
-            >: reported public generation and physical flows; CC BY 4.0. Open
-            price series originate from Bundesnetzagentur / SMARD.de.
+            > supplies public generation, physical flows and prices under CC BY 4.0.
+          </li>
+          <li>
+            <a
+              href="https://www.smard.de/home/datennutzung"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Bundesnetzagentur | SMARD.de</a
+            > publishes the original wholesale price series under CC BY 4.0.
+            We merge quarter-hour prices by their UTC start times.
           </li>
           <li>
             <a

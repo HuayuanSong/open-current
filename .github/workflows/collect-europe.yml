@@ -27,7 +27,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Collect paced European feeds independently of forecasts
-        run: python -u scripts/fetch.py --days ${{ inputs.recover_history && 7 || 1 }} --source europe
+        env:
+          HEALTH_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/health.json
+        run: python -u scripts/fetch.py --days ${{ inputs.recover_history && 7 || 1 }} --source europe --health-url "$HEALTH_URL"
       - name: Package raw feeds and checksums
         run: python scripts/europe_snapshot.py package
       - uses: actions/upload-artifact@v4

@@ -1083,7 +1083,7 @@ function renderCollection() {
   if (hoursOld > 2) {
     warning.textContent = `The last snapshot was prepared ${ageText(Date.parse(index.generatedAt))}. Every panel shows the time of its source reading.`;
   } else if (ageMinutes > 150) {
-    warning.textContent = `European collection is delayed. The last collection finished at ${dateText(collected)}. Danish readings update separately.`;
+    warning.textContent = `European generation and cross-border flows are delayed. We last collected them at ${dateText(collected)}. Prices, Danish readings and forecasts update separately.`;
   } else {
     warning.hidden = true;
     return;

@@ -350,6 +350,7 @@ def main():
                     )
             result["prices"][zone] = {
                 "label": label,
+                "source": "Bundesnetzagentur | SMARD.de",
                 "rows": merge(old.get("rows", []), new, cutoff),
                 "intervalMinutes": interval,
             }

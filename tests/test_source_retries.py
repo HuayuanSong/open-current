@@ -81,6 +81,29 @@ class ForecastRetryTests(unittest.TestCase):
 
 
 class CollectionRetryTests(unittest.TestCase):
+    def test_two_exhausted_503s_stop_this_endpoint_and_keep_all_failed_keys(self):
+        outage = HTTPError("https://source.example.test", 503, "down", {}, None)
+        with patch.object(self, "retry_error", return_value=outage):
+            starts, failures, _ = self.collect_with_clock(8, keys=("dk", "de", "fr", "it"))
+        self.assertEqual(len(starts), 8)
+        self.assertEqual([f["key"] for f in failures], ["dk", "de", "fr", "it"])
+        self.assertIn("503", failures[-1]["error"])
+
+    def test_provider_backoff_over_budget_stops_without_an_early_retry(self):
+        starts, failures, elapsed = self.collect_with_clock(1, terminal_retry_after="3000")
+        self.assertEqual(starts, [0])
+        self.assertEqual(elapsed, 5)
+        self.assertEqual(len(failures), 2)
+
+    def test_collect_full_week_after_a_gap(self):
+        now = datetime(2026, 12, 25, 22, tzinfo=timezone.utc)
+        for hours, days in [(12, 1), (23, 7), (49, 7)]:
+            data = {"europeCollection": {"collectedAt": (now - timedelta(hours=hours)).isoformat()}}
+            with patch.object(fetch.urllib.request, "urlopen", return_value=io.BytesIO(json.dumps(data).encode())):
+                self.assertEqual(fetch.recovery_days("https://source.example.test", now), days)
+        with patch.object(fetch.urllib.request, "urlopen", side_effect=TimeoutError()):
+            self.assertEqual(fetch.recovery_days("https://source.example.test", now), 1)
+
     def retry_error(self, header):
         headers = Message()
         headers["Retry-After"] = header

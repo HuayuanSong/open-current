@@ -6,7 +6,7 @@ alongside fresh Danish readings. Failed collection retains published history.
 """
 
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
@@ -81,9 +81,11 @@ def install(bundle, cache=CACHE, index_path=ROOT / "dist/data/index.json", at=No
 
 def download(destination):
     repo = os.environ["GITHUB_REPOSITORY"]
-    run = latest_success(repo, "collect-europe.yml")
+    # The collector retains its bundle for only one day. The site already
+    # restored the last published readings, even if the bundle has expired.
+    run = latest_success(repo, "collect-europe.yml", since=datetime.now(timezone.utc) - timedelta(days=1))
     if run is None:
-        print("No completed European collection yet; retaining published readings.")
+        print("No European collection in the last day. Retaining published readings.")
         return False
     subprocess.run([
         "gh", "run", "download", run, "--repo", repo,

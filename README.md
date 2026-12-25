@@ -48,6 +48,7 @@ All upstream requests are unauthenticated. No source API keys, tile-server keys 
 ```mermaid
 flowchart TB
     energy["Energy-Charts API<br/>Generation, flows, open prices"]
+    smard["Bundesnetzagentur | SMARD.de<br/>Wholesale price fallback"]
     energinet["Energinet API<br/>DK electricity and operational CO₂"]
     weather["Open-Meteo Single Runs + availability API<br/>Issued ECMWF and DMI weather"]
     ensembleweather["Open-Meteo Ensemble Mean API<br/>Wind means and local spreads"]
@@ -84,6 +85,7 @@ flowchart TB
     blend --> evaluate
     inputs -->|Observations| evaluate
     collect --> archive
+    smard -->|Missing price intervals| archive
     evaluate --> archive
     weather --> windtest
     collect -->|Five-minute wind observations| windtest
@@ -185,7 +187,7 @@ Public charts flag substantial recent undercoverage of their existing ranges.
 
 **Denmark:** `ElectricityProdex5MinRealtime` and `CO2Emis`, with source UTC timestamps explicitly interpreted as UTC. CO₂ is Energinet's preliminary operational consumption intensity in g CO₂/kWh, not lifecycle g CO₂e/kWh. Great Belt exchange enters each area's derived load; `BornholmSE4` is excluded because Energinet already includes it in `ExchangeSweden`. Real-time estimates can contain uncorrected errors.
 
-**Prices:** EUR/MWh, day-ahead wholesale, excluding taxes and retail charges. The displayed current price expires at the end of its source interval. Only CC BY 4.0 responses for the allowlisted zones are retained. No private/internal-use-only price series are published.
+**Prices** are day-ahead wholesale EUR/MWh, excluding taxes and retail charges. The current price expires at the end of its source interval. When a current or upcoming quarter hour is missing, the publisher checks the original SMARD market series for that zone. It fills gaps without replacing existing numeric prices or advancing the map timestamp. The fallback runs after forecast scoring, uses the same 15 public zones and skips missing or invalid values.
 
 ## Automation and hosting
 
@@ -199,9 +201,11 @@ forecast inputs are fetched on the short path. Only the publisher deploys the
 site, and its runs remain serialized to preserve issued forecasts. Failed or
 older European collections retain the previously published data and source times.
 A push restores the latest deployed snapshot, imports the newest completed
-European collection and refreshes seven days of Danish readings. After an outage,
-the European collector's manual `recover_history` option requests seven days
-from each provider using the usual request pacing.
+European collection and refreshes seven days of Danish readings. After a gap of
+23 hours, the European collector requests a seven-day backfill automatically.
+The manual `recover_history` option can also request this window. Each endpoint
+stops after two consecutive countries exhaust their retries with HTTP 503 or
+the 35-minute collection budget runs out. Other endpoints can still finish.
 
 Forecast inference runs in GitHub Actions on CPU. Pages serves the resulting JSON. It uses the development-selected blend of tree, linear, weather MLP, Chronos-2 and TinyTimeMixer models, with frozen weights and no scheduled retraining. Two isolated Python 3.12 environments keep model dependencies compatible. GitHub Releases store the model weights with checksums pinned in the repository. The published site preserves 35 days of issued forecasts across runner cache eviction. Models refresh only when a new source hour or weather run is available. Failed updates keep the previous forecast and its original issue time.
 
@@ -269,7 +273,8 @@ and [18 November](docs/code-review-2026-11-18.md).
 
 ## Attribution and licences
 
-- [Fraunhofer ISE / Energy-Charts.info](https://api.energy-charts.info/): generation and flows, CC BY 4.0. Open price feeds originate from Bundesnetzagentur / SMARD.de under CC BY 4.0. Responses are transformed and aggregated.
+- [Fraunhofer ISE / Energy-Charts.info](https://api.energy-charts.info/) provides generation, flows and licensed price series under CC BY 4.0. Responses are transformed and aggregated.
+- [Bundesnetzagentur | SMARD.de](https://www.smard.de/home/datennutzung) provides the original wholesale market prices under CC BY 4.0. The fallback merges quarter-hour prices using UTC timestamps.
 - [Energinet / Energi Data Service](https://www.energidataservice.dk/terms-and-conditions): Danish power and CO₂, CC BY 4.0. We normalize timestamps and derive wind shares and area demand.
 - [Open-Meteo / ECMWF IFS](https://open-meteo.com/en/docs/single-runs-api): issued weather forecasts, CC BY 4.0 data; the free endpoint is used within its non-commercial usage limits.
 - [DMI HARMONIE via Open-Meteo](https://open-meteo.com/en/docs/dmi-api): current and archived regional weather forecasts for the wind update, using the same non-commercial endpoint limits.

@@ -210,6 +210,10 @@ jobs:
             dist/data/forecast-state.json.gz
           retention-days: 90
           overwrite: true
+      - name: Fill missing wholesale prices directly from SMARD
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -u scripts/smard_prices.py
       - name: Verify normalization and published data
         run: .cache/forecast-serving/main-env/bin/python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Publish freshness metadata

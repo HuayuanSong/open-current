@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stdout
 from copy import deepcopy
+from datetime import datetime
 from http.client import IncompleteRead
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
@@ -68,6 +69,8 @@ class PublicationTests(unittest.TestCase):
             self.assertEqual(workflow_runs.latest_success("owner/repo", "pages.yml"), "1")
             command = query.call_args.args[0]
             self.assertGreaterEqual(int(command[command.index("--limit") + 1]), len(runs))
+            self.assertIsNone(workflow_runs.latest_success(
+                "owner/repo", "collect-europe.yml", since=datetime.fromisoformat("2026-12-10T12:00Z")))
             query.return_value.stdout = "[]"
             self.assertIsNone(workflow_runs.latest_success("owner/repo", "pages.yml"))
 
