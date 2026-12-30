@@ -11,7 +11,8 @@ def digest(name):
 
 
 def main():
-    for script, dependency in [('app.js', 'model.js'), ('forecasts.js', 'forecast-model.js')]:
+    for script, dependency in [('app.js', 'model.js'), ('forecasts.js', 'forecast-model.js'),
+                               ('forecasts.js', 'markets.js')]:
         app = DIST / script
         text = re.sub(r'\./' + re.escape(dependency) + r'(?:\?v=[a-f0-9]+)?',
                       './' + dependency + '?v=' + digest(dependency), app.read_text())

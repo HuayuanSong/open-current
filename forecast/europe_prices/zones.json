@@ -1,0 +1,17 @@
+{
+  "DE-LU": {"area":"de","label":"Germany / Luxembourg","source":"Germany/Luxembourg","center":[10.4,51.2],"near":["DK1","NL","FR","AT","PL"],"sites":[[54.1,8.2],[53.5,12.1],[52.5,13.4],[51.4,7.1],[49.9,8.6],[48.3,11.6]]},
+  "BE": {"area":"be","label":"Belgium","source":"Belgium","center":[4.5,50.7],"near":["NL","FR","DE-LU"],"sites":[[51.4,2.9],[50.8,4.4]]},
+  "DK1": {"area":"dk","label":"West Denmark","source":"Denmark 1","center":[9.1,56.2],"near":["DK2","DE-LU","NO2","NL"],"sites":[[55.7,7.8],[56.2,9.8]]},
+  "DK2": {"area":"dk","label":"East Denmark","source":"Denmark 2","center":[12.1,55.55],"near":["DK1","SE4","DE-LU"],"sites":[[55.7,12.1],[54.6,11.7]]},
+  "FR": {"area":"fr","label":"France","source":"France","center":[2.4,46.6],"near":["BE","DE-LU","CH","IT-North"],"sites":[[50.2,2.8],[48.9,2.4],[47.6,-1.7],[44.8,-0.5],[43.9,5.1]]},
+  "NL": {"area":"nl","label":"Netherlands","source":"Netherlands","center":[5.5,52.3],"near":["BE","DE-LU","DK1","NO2"],"sites":[[53.1,4.1],[52.1,5.1]]},
+  "NO2": {"area":"no","label":"Southwest Norway","source":"Norway 2","center":[7.1,58.8],"near":["DK1","NL","DE-LU"],"sites":[[58.3,7.9],[59.4,6.6]]},
+  "AT": {"area":"at","label":"Austria","source":"Austria","center":[14.4,47.6],"near":["DE-LU","CZ","HU","SI","CH","IT-North"],"sites":[[48.1,16.5],[47.3,12.4]]},
+  "PL": {"area":"pl","label":"Poland","source":"Poland","center":[19.2,52.0],"near":["DE-LU","CZ","SE4"],"sites":[[54.3,16.2],[52.2,21.0],[50.3,19.1]]},
+  "SE4": {"area":"se","label":"Southern Sweden","source":"Sweden 4","center":[14.3,56.1],"near":["DK2","DE-LU","PL"],"sites":[[55.6,13.0],[56.4,15.2]]},
+  "CH": {"area":"ch","label":"Switzerland","source":"Switzerland","center":[8.1,46.8],"near":["DE-LU","FR","AT","IT-North"],"sites":[[47.4,8.5],[46.3,7.4]]},
+  "CZ": {"area":"cz","label":"Czechia","source":"Czech Republic","center":[15.5,49.8],"near":["DE-LU","PL","AT"],"sites":[[50.1,14.4],[49.3,16.6]]},
+  "IT-North": {"area":"it","label":"Northern Italy","source":"Northern Italy","center":[10.25,45.1],"near":["FR","AT","SI","CH"],"sites":[[45.5,9.2],[45.4,12.1]]},
+  "SI": {"area":"si","label":"Slovenia","source":"Slovenia","center":[14.9,46.1],"near":["AT","IT-North","HU"],"sites":[[46.1,14.5],[46.5,15.7]]},
+  "HU": {"area":"hu","label":"Hungary","source":"Hungary","center":[19.6,47.2],"near":["AT","SI"],"sites":[[47.5,19.1],[46.4,20.1]]}
+}

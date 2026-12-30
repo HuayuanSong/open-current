@@ -218,6 +218,10 @@ jobs:
         continue-on-error: ${{ env.VALIDATE_DEPLOYMENT != 'true' }}
         timeout-minutes: 2
         run: .cache/forecast-serving/main-env/bin/python -m forecast.prices
+      - name: Score and verify the separate European price outlook
+        continue-on-error: ${{ env.VALIDATE_DEPLOYMENT != 'true' }}
+        timeout-minutes: 2
+        run: .cache/forecast-serving/main-env/bin/python -m forecast.europe_prices.service
       - name: Verify normalization and published data
         run: .cache/forecast-serving/main-env/bin/python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Publish freshness metadata

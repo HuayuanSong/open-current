@@ -693,6 +693,16 @@ function download(record, filename) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+function refreshMarkets() {
+  const section = $("#markets-message");
+  if (!section) return;
+  import("./markets.js?v=400fc9a5d640").then(({updateMarkets}) => updateMarkets(payload?.markets)).catch(() => {
+    section.textContent = "The price outlook is temporarily unavailable.";
+    section.hidden = false;
+    $("#markets-content").hidden = true;
+  });
+}
+
 async function refresh() {
   if (document.hidden) return;
   try {
@@ -716,6 +726,8 @@ async function refresh() {
       );
       $("#forecast-status").dataset.status = "unavailable";
     }
+  } finally {
+    refreshMarkets();
   }
 }
 let resizeTimer;

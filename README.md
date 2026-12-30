@@ -15,6 +15,7 @@ https://github.com/user-attachments/assets/8afeaeb2-197e-4cac-a450-31baab4c7a5b
 - Seven days of country history, a historical map slider, playback, and generation/demand, generation-share and price charts.
 - Day-ahead wholesale prices for **15 explicitly open bidding zones**, including DK1 and DK2. Country subdivisions remain separate; a zone is never presented as a national average.
 - Energinet’s preliminary five-minute power and operational consumption-CO₂ readings for West and East Denmark.
+- [European price outlook](https://huayuansong.github.io/open-current/#prices) with an hourly map covering 15 bidding zones. Thirteen show [experimental LightGBM estimates](research/forecasting/europe_prices/) beyond published auctions. The Danish forecasts remain under separate review.
 - [Danish day-ahead prices](https://huayuansong.github.io/open-current/?forecast=price#forecasts) with the cheapest and most expensive published hours. A [72-hour price study](research/forecasting/prices/) compares saved estimates with later auction results. Future estimates remain off the chart pending validation.
 - Experimental 48-hour wind, solar and demand forecasts for DK1/DK2, with saved forecast-versus-observed comparisons and accuracy measured after issue.
 - Wind forecasts use current ECMWF/DMI weather and recent five-minute production readings. Solar and demand have optional 80%-target ranges (solar: daylight only); updated wind ranges are withheld after failed calibration checks. Demand also has audited LightGBM explanations.
@@ -56,6 +57,7 @@ flowchart TB
     smard["Bundesnetzagentur | SMARD.de<br/>Wholesale price fallback"]
     energinet["Energinet API<br/>DK electricity and operational CO₂"]
     weather["Open-Meteo Single Runs + availability API<br/>Issued ECMWF and DMI weather"]
+    gfs["Open-Meteo Previous Runs API<br/>GFS forecasts at 38 sites"]
     ensembleweather["Open-Meteo Ensemble Mean API<br/>Wind means and local spreads"]
     weights["Pinned model artifacts<br/>GitHub Release + Hugging Face"]
     watchdog["Cloudflare freshness watchdog<br/>15-minute checks · bounded recovery"]
@@ -68,6 +70,7 @@ flowchart TB
         inputs["Prepare DK1/DK2 forecast inputs<br/>Causal history + issued weather"]
         models["Isolated CPU model inference<br/>LightGBM · XGBoost · ridge<br/>Weather MLP · Chronos-2 · TinyTimeMixer"]
         blend["Fixed nine-family ensemble<br/>Wind, solar and demand · 48 hours"]
+        europrices["15-zone day-ahead price study<br/>Shared and local LightGBM models<br/>Separate release checks per zone"]
         pricecheck["DK1 and DK2 price trial<br/>Scaled sparse regression, LightGBM and XGBoost<br/>72 unpublished hours"]
         evaluate["Archive forecasts and ranges<br/>Score against later observations"]
         windtest["Separate wind comparison<br/>Latest ECMWF + five-minute correction<br/>No automatic model promotion"]
@@ -92,6 +95,10 @@ flowchart TB
     inputs -->|Observations| evaluate
     collect --> archive
     smard -->|Missing price intervals| archive
+    collect -->|Price histories| europrices
+    smard -->|Recovered quarters| europrices
+    gfs --> europrices
+    europrices -->|Published prices, eligible estimates and live errors| archive
     collect -->|Danish auction prices| pricecheck
     smard -->|Recovered quarters| pricecheck
     weather -->|Daily ECMWF run| pricecheck

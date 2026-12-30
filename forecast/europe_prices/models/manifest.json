@@ -1,0 +1,131 @@
+{
+  "version": "eu-gfs-1",
+  "columns": [
+    "hour",
+    "weekday",
+    "weekend",
+    "lead",
+    "clock_sin",
+    "clock_cos",
+    "season_sin",
+    "season_cos",
+    "evening",
+    "morning",
+    "de_wind",
+    "de_sun",
+    "de_temp",
+    "de_north",
+    "de_south",
+    "de_daily",
+    "de_price",
+    "zone",
+    "holiday",
+    "temp",
+    "heating",
+    "wind",
+    "power",
+    "wind_sd",
+    "sun",
+    "sun_sd",
+    "temp_sd",
+    "supply",
+    "daily_supply",
+    "peer_wind",
+    "peer_sun",
+    "peer_temp",
+    "peer_price",
+    "peer_spread",
+    "peer_ratio",
+    "day_1",
+    "day_2",
+    "day_3",
+    "week",
+    "median",
+    "typical",
+    "volatility",
+    "level_1",
+    "level_3",
+    "level_7",
+    "last",
+    "spread",
+    "peak",
+    "floor"
+  ],
+  "zones": {
+    "DE-LU": {
+      "model": "shared",
+      "release": true,
+      "baseline": "median"
+    },
+    "BE": {
+      "model": "shared",
+      "release": true,
+      "baseline": "median"
+    },
+    "DK1": {
+      "model": "shared",
+      "release": false,
+      "baseline": "median"
+    },
+    "DK2": {
+      "model": "shared",
+      "release": false,
+      "baseline": "median"
+    },
+    "FR": {
+      "model": "shared",
+      "release": true,
+      "baseline": "day_1"
+    },
+    "NL": {
+      "model": "shared",
+      "release": true,
+      "baseline": "median"
+    },
+    "NO2": {
+      "model": "shared",
+      "release": true,
+      "baseline": "median"
+    },
+    "AT": {
+      "model": "AT",
+      "release": true,
+      "baseline": "median"
+    },
+    "PL": {
+      "model": "PL",
+      "release": true,
+      "baseline": "median"
+    },
+    "SE4": {
+      "model": "shared",
+      "release": true,
+      "baseline": "median"
+    },
+    "CH": {
+      "model": "CH",
+      "release": true,
+      "baseline": "median"
+    },
+    "CZ": {
+      "model": "CZ",
+      "release": true,
+      "baseline": "median"
+    },
+    "IT-North": {
+      "model": "shared",
+      "release": true,
+      "baseline": "median"
+    },
+    "SI": {
+      "model": "shared",
+      "release": true,
+      "baseline": "median"
+    },
+    "HU": {
+      "model": "HU",
+      "release": true,
+      "baseline": "median"
+    }
+  }
+}

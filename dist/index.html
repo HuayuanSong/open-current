@@ -10,10 +10,10 @@
     />
     <title>Open Current — Europe’s electricity, connected</title>
     <link rel="icon" href="icon.svg?v=6969a3192d60" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css?v=4cbd0ebd965e" />
+    <link rel="stylesheet" href="style.css?v=056e73e20a2d" />
     <script src="vendor/d3.v7.min.js" defer></script>
     <script type="module" src="app.js?v=2e9870626222"></script>
-    <script type="module" src="forecasts.js?v=85c07ff6bb6b"></script>
+    <script type="module" src="forecasts.js?v=c8a6102db474"></script>
   </head>
   <body>
     <a class="skip-link" href="#explorer">Skip to electricity explorer</a>
@@ -23,6 +23,7 @@
         <nav aria-label="Main navigation">
           <a href="#explorer" class="nav-active"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zm6-2v16m6-14v16"/></svg>Grid map</a>
           <a href="#history"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>History</a>
+          <a href="#prices"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><path d="M20 5a8.6 8.6 0 1 0 0 14M3 10h13M3 14h12"/></svg>Prices</a>
           <a href="#forecasts"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M6 14l5-6 4 3 6-7m0 0h-4m4 0v4"/></svg>Forecasts</a>
         </nav>
         <div class="utilities">
@@ -251,6 +252,61 @@
             Download country data ↓
           </button>
         </div>
+      </section>
+      <section id="prices" class="markets-section" aria-labelledby="markets-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">WHOLESALE · EUR/MWh</p>
+            <h2 id="markets-heading">European price outlook</h2>
+          </div>
+          <div class="markets-legend"><span>Published</span><span>Model estimate</span></div>
+        </div>
+        <div class="markets-surface">
+          <p id="markets-message" role="status">Loading auction prices…</p>
+          <div id="markets-content" hidden>
+            <div class="markets-clock">
+              <output id="markets-time" for="markets-hour"></output>
+              <button id="markets-prev" aria-label="Previous price hour">←</button>
+              <input id="markets-hour" type="range" min="0" max="71" value="0" aria-label="Price outlook hour" />
+              <button id="markets-next" aria-label="Next price hour">→</button>
+              <button id="markets-now">Now</button>
+            </div>
+            <div class="markets-grid">
+              <div class="markets-geography">
+                <div id="markets-map">
+                  <svg id="markets-land" aria-hidden="true"></svg>
+                  <div id="markets-pins" role="group" aria-label="Choose a bidding zone"></div>
+                </div>
+                <div class="markets-scale">
+                  <span>€0</span><i></i><span>€200+</span>
+                  <span id="markets-count"></span>
+                </div>
+              </div>
+              <div class="markets-detail">
+                <select id="markets-zone" aria-label="Price outlook bidding zone"></select>
+                <div class="markets-value" aria-live="polite">
+                  <strong id="markets-price"></strong><span id="markets-source"></span>
+                </div>
+                <svg id="markets-chart" role="img" aria-label="Hourly wholesale prices over 72 hours. Use the time slider to inspect each hour."></svg>
+                <div class="markets-extremes">
+                  <button id="markets-low"><span>Cheapest hour</span><strong></strong><small></small></button>
+                  <button id="markets-high"><span>Most expensive</span><strong></strong><small></small></button>
+                </div>
+                <p id="markets-note"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <details class="markets-methodology">
+          <summary>How to read these prices</summary>
+          <div>
+            <p>Each marker represents a bidding zone. DE-LU covers Germany and Luxembourg. DK1 and DK2 divide Denmark. NO2, SE4 and IT-North cover only parts of Norway, Sweden and Italy. Markers show rounded prices. Select a zone for the hourly value.</p>
+            <p>Each published price averages four quarter-hours. Times mark the start of the hour in UTC. These wholesale prices exclude taxes, supplier charges and grid fees.</p>
+            <p>The slider covers the current hour and the next 71 hours. Dashed marks show experimental estimates after the latest auction, only in zones that passed historical checks. Missing prices stay blank. The cheapest and most expensive hours use the available values, including estimates where shown.</p>
+            <p>The daily model uses previous auction prices, neighbouring markets, calendars and GFS weather forecasts. We check saved estimates against later auctions. The Danish price trial has a separate review.</p>
+            <p><a href="https://github.com/HuayuanSong/open-current/tree/main/research/forecasting/europe_prices" target="_blank" rel="noopener noreferrer">Study and results ↗</a> · <a href="https://www.smard.de/home/datennutzung">Bundesnetzagentur | SMARD.de</a> · <a href="https://energy-charts.info/">Energy-Charts</a> · <a href="https://open-meteo.com/en/docs/previous-runs-api">Open-Meteo / GFS</a> · Natural Earth</p>
+          </div>
+        </details>
       </section>
       <section
         class="denmark-section"

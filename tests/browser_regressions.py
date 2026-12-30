@@ -123,6 +123,36 @@ class BrowserRegressions(unittest.TestCase):
         self.page.locator("#country-select").select_option("de")
         expect(self.page.locator("#country-code")).to_have_text("DE")
 
+    def test_europe_price_map_switches_hour_and_zone_without_changing_danish_forecast(self):
+        data = fixture("forecasts.json")
+        h = 3600000
+        start = int(dt.datetime.now(dt.timezone.utc).timestamp() // 3600) * h
+        first = start + 24 * h
+        issued = dt.datetime.fromtimestamp((start-h)/1000, dt.timezone.utc)
+        common = dict(published=[[start+i*h, float(i)] for i in range(24)])
+        germany = dict(common, label="Germany / Luxembourg", center=[10, 51], eligible=True,
+                       issuedAt=issued.isoformat(), expiresAt=(issued+dt.timedelta(days=1)).isoformat(),
+                       estimates=[[first+i*h, -1.-i] for i in range(48)])
+        data["markets"] = {"zones": {"DE-LU": germany,
+                            "DK2": dict(common, label="East Denmark", center=[12, 55], eligible=False)}}
+        self.page.route("**/data/forecasts.json", lambda route: route.fulfill(json=data))
+        self.page.set_viewport_size({"width": 375, "height": 900})
+        self.load()
+        expect(self.page.locator("#markets-zone")).to_have_value("DE-LU")
+        expect(self.page.locator("#markets-source")).to_have_text("Published")
+        self.page.locator("#markets-hour").press("End")
+        expect(self.page.locator("#markets-price")).to_have_text("−€48.00/MWh")
+        expect(self.page.locator("#markets-source")).to_have_text("Model estimate")
+        self.page.locator('#markets-pins [data-zone="DK2"]').click()
+        expect(self.page.locator("#markets-source")).to_have_text("Unavailable")
+        self.page.locator("#markets-now").click()
+        expect(self.page.locator("#markets-source")).to_have_text("Published")
+        self.page.locator("#markets-zone").select_option("DE-LU")
+        self.page.locator("#markets-low").click()
+        expect(self.page.locator("#markets-hour")).to_have_value("71")
+        expect(self.page.locator('[data-forecast-target="wind"]')).to_have_attribute("aria-pressed", "true")
+        self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+
     def test_price_panel_matches_auctions_and_restores_wind_controls(self):
         data = fixture("forecasts.json")
         h = 3600000

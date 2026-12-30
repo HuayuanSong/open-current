@@ -2230,9 +2230,9 @@ body {
 .forecast-footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 24px; border-top: 1px solid var(--line); }
 .forecast-footer p { font-size: 14px; line-height: 1.6; color: var(--muted); margin: 0; max-width: 75%; }
 .forecast-footer button { font-size: 15px; white-space: nowrap; }
-.forecast-methodology, #wind-matched-detail { margin-top: 20px; font-size: 16px; line-height: 1.7; color: var(--muted); max-width: 980px; }
-.forecast-methodology summary, #wind-matched-detail summary { cursor: pointer; color: var(--ink); font-weight: 700; padding: 8px 0; }
-.forecast-methodology p, #wind-matched-detail p { margin: 12px 0; }
+:is(.forecast-methodology,.markets-methodology), #wind-matched-detail { margin-top: 20px; font-size: 16px; line-height: 1.7; color: var(--muted); max-width: 980px; }
+:is(.forecast-methodology,.markets-methodology) summary, #wind-matched-detail summary { cursor: pointer; color: var(--ink); font-weight: 700; padding: 8px 0; }
+:is(.forecast-methodology,.markets-methodology) p, #wind-matched-detail p { margin: 12px 0; }
 @media(max-width: 700px) {
   .forecast-section { margin: 44px 0; }
   .forecast-heading { flex-wrap: wrap; }
@@ -2606,4 +2606,65 @@ h1,h2,.section-heading h2,.danish-intro h2 {font:400 36px/1.1 var(--serif); lett
   .forecast-toolbar {gap:9px}
   .forecast-legend {gap:5px 13px}
   .forecast-status {line-height:1.45}
+}
+
+/* Bidding-zone prices. Markers avoid implying national coverage. */
+.markets-section {margin-block:44px;scroll-margin-top:16px}
+.markets-section .section-heading {margin-bottom:18px;gap:12px;flex-wrap:wrap}
+.markets-legend,.markets-legend span,.markets-clock,.markets-scale,.markets-value {display:flex;align-items:center}
+.markets-legend {gap:18px;font-size:14px}
+.markets-legend span {gap:7px}
+.markets-legend span:before {content:"";width:21px;border-top:3px solid var(--ink)}
+.markets-legend span+span:before {border-top:3px dashed var(--ocean)}
+.markets-surface {background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 2px 6px #18342b09}
+#markets-message {padding:24px;color:var(--muted)}
+.markets-clock {gap:13px;border-bottom:1px solid var(--line);padding:12px 20px}
+.markets-clock output {min-width:177px;font-weight:600;font-variant-numeric:tabular-nums}
+.markets-clock button {border-radius:7px;background:#eff5f0;padding:7px 11px;font-size:16px;min-width:38px;min-height:36px;color:var(--green)}
+.markets-clock button:disabled {opacity:.5;cursor:default}
+.markets-clock button:not(:disabled):hover,.markets-extremes button:not(:disabled):hover {background:#e2eee8}
+#markets-hour {flex:1;min-width:40px;height:30px;accent-color:var(--green);cursor:pointer}
+.markets-grid {display:grid;grid-template-columns:58% 42%}
+.markets-geography {display:flex;flex-direction:column;background:#e4eeef;min-width:0}
+#markets-map {flex:1;min-height:410px;position:relative;overflow:hidden}
+#markets-land,#markets-pins {position:absolute;width:100%;height:100%;inset:0}
+#markets-land path {fill:#f4f6ed;stroke:#b7cfc9;stroke-width:1}
+#markets-land line {stroke:#759990;stroke-width:1.2}
+#markets-land circle {fill:#466c63}
+#markets-pins button {position:absolute;transform:translate(-50%,-50%);white-space:nowrap;display:flex;align-items:center;gap:6px;justify-content:center;line-height:1;padding:6px 8px;min-height:32px;min-width:68px;border:1px solid #26483d45;border-radius:7px;color:var(--ink);box-shadow:0 1px 3px #153d3021;font-size:13px;font-weight:500;touch-action:manipulation}
+#markets-pins b {font:700 17px var(--figures)}
+#markets-pins button[data-kind=estimate] {border:1.6px dashed var(--ocean)}
+#markets-pins button[data-kind=missing] {color:#50645f;box-shadow:none}
+#markets-pins button[aria-pressed=true],#markets-pins button:focus-visible,#markets-pins button:hover {outline:2px solid #123b34;outline-offset:2px;z-index:2}
+.markets-scale {gap:9px;font-size:13px;color:var(--muted);background:#f9fbf7;border-top:1px solid var(--line);padding:12px 16px}
+.markets-scale i {height:7px;width:clamp(50px,13vw,160px);border-radius:3px;background:linear-gradient(90deg,#86d5b6,#f3eeb4,#f8a887)}
+#markets-count {margin-left:auto;text-align:right}
+.markets-detail {padding:20px 24px;min-width:0;border-left:1px solid var(--line)}
+#markets-zone {font-size:16px;font-weight:600;width:100%;max-width:100%;margin-bottom:15px;padding:10px 12px;color:var(--ink);border:1px solid #c9d9cf;border-radius:8px;background:#fff}
+.markets-value {gap:12px;justify-content:space-between}
+#markets-price {font:700 clamp(26px,2.4vw,36px) var(--figures);white-space:nowrap}
+#markets-source {font-size:14px;color:var(--muted);text-align:right}
+#markets-source[data-kind=estimate] {color:var(--ocean)}
+#markets-chart {display:block;width:100%;height:178px;cursor:crosshair;touch-action:pan-y}
+#markets-chart text {font:13px var(--figures);fill:var(--muted)}
+.markets-extremes {display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--line)}
+.markets-extremes button {padding:13px 10px 13px 0;display:grid;gap:6px;text-align:left;color:var(--ink)}
+.markets-extremes button+button {padding-inline:13px 0;border-left:1px solid var(--line)}
+.markets-extremes strong {font:700 22px var(--figures)}
+.markets-extremes span,.markets-extremes small,#markets-note {color:var(--muted);font:14px/1.45 var(--sans)}
+#markets-note {margin:14px 0 0}
+@media(min-width:761px) and (max-width:1100px) {.site-header {gap:24px}.site-header nav {gap:15px}}
+@media(max-width:980px) {.markets-grid {grid-template-columns:1fr}.markets-detail {border-top:1px solid var(--line);border-left:none}}
+@media(max-width:620px) {
+  .site-header nav svg {display:none}
+  .markets-section {margin-block:32px}
+  .markets-clock {padding:10px;display:grid;grid-template-columns:auto 1fr auto auto;gap:6px}
+  .markets-clock output {grid-column:1/4;grid-row:1;padding-left:4px}
+  #markets-now {grid-column:4;grid-row:1;font-size:14px}
+  #markets-hour {width:100%;grid-column:2/4}
+  .markets-detail {padding:16px}
+  .markets-scale {padding:10px;gap:6px;font-size:12px}
+  #markets-pins button {padding:5px;min-width:54px;font-size:12px;gap:4px}
+  #markets-pins b {font-size:15px}
+  .markets-extremes small {font-size:13px}
 }
