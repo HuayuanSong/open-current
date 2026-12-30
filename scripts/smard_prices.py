@@ -51,11 +51,19 @@ def load_week(zone, monday):
     return rows
 
 
-def fill_prices(directory, now):
+def published_intervals(now):
+    """Expect the rest of today, plus tomorrow after the SDAC publication slot."""
     current = int(now.timestamp() * 1000) // STEP * STEP
+    local = now.astimezone(BERLIN)
+    days = 2 if (local.hour, local.minute) >= (12, 55) else 1
+    end = (local + timedelta(days=days)).replace(hour=0, minute=0, second=0, microsecond=0)
+    # Step in UTC so both 23- and 25-hour delivery days work.
+    return range(current, int(end.timestamp() * 1000), STEP)
+
+
+def fill_prices(directory, now):
     cutoff = int((now - timedelta(days=7)).timestamp() * 1000)
-    # Fetch only when the current price or the next hour is missing.
-    needed = range(current, current + 5 * STEP, STEP)
+    needed = published_intervals(now)
     deadline = time.monotonic() + 60
     next_request = 0
     for zone, (country, _) in PRICE_ZONES.items():
@@ -90,7 +98,7 @@ def fill_prices(directory, now):
             except (OSError, KeyError, TypeError, ValueError) as exc:
                 print(f"SMARD {zone}: {exc}")
         for path, data, series, existing in targets:
-            additions = {t: v for t, v in prices.items() if t >= cutoff and t not in existing}
+            additions = {t: v for t, v in prices.items() if cutoff <= t < needed.stop and t not in existing}
             if additions:
                 rows = {r["t"]: r for r in series["rows"]}
                 rows.update({t: {"t": t, "value": v} for t, v in additions.items()})

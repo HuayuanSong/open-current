@@ -201,6 +201,13 @@ class PriceFailureTests(unittest.TestCase):
             index = json.loads((root / "data/index.json").read_text())
         return country, index, old_rows
 
+    def test_empty_primary_price_does_not_erase_a_restored_price(self):
+        stamp = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0).isoformat()
+        country, _, old = self.normalize_price({
+            "data": [{"timestamp": stamp, "values": {"day_ahead_price": None}}]
+        })
+        self.assertEqual(country["prices"]["DK1"]["rows"], old)
+
     def test_invalid_price_rows_do_not_block_valid_generation(self):
         country, index, old_rows = self.normalize_price(
             {

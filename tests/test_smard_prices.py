@@ -57,16 +57,37 @@ class PriceFallbackTests(unittest.TestCase):
         zones = {"DE-LU": ("de", "Germany / Luxembourg")}
         paths = [self.setup_country(code, "DE-LU", [{"t": t, "value": 0.}, {"t": t + smard.STEP, "value": None}])
                  for code in ["de", "lu"]]
-        fresh = {t + i * smard.STEP: -5. for i in range(6)}
+        fresh = dict.fromkeys(smard.published_intervals(self.now), -5.)
         with patch.object(smard, "PRICE_ZONES", zones), patch.object(smard, "load_week", return_value=fresh) as fetch:
             smard.fill_prices(self.directory, self.now)
             smard.fill_prices(self.directory, self.now)
             fetch.assert_called_once()
         for path in paths:
             result = json.loads(path.read_text())
-            self.assertEqual([r["value"] for r in result["prices"]["DE-LU"]["rows"]], [0.] + [-5.] * 5)
+            self.assertEqual([r["value"] for r in result["prices"]["DE-LU"]["rows"]], [0.] + [-5.] * (len(fresh) - 1))
             self.assertEqual(result["power"], [{"t": 123}])
             self.assertEqual(result["flows"], [])
+
+    def test_publication_window_uses_local_delivery_days(self):
+        for month, day, count in [(3, 28, 92), (10, 24, 100), (12, 26, 96)]:
+            local = datetime(2026, month, day, 12, 54, tzinfo=smard.BERLIN)
+            before = smard.published_intervals(local.astimezone(timezone.utc))
+            after = smard.published_intervals(local.replace(minute=55).astimezone(timezone.utc))
+            self.assertEqual(len(after) - len(before), count)
+            self.assertEqual(datetime.fromtimestamp(before.stop / 1000, smard.BERLIN).hour, 0)
+
+    def test_complete_today_does_not_mask_missing_monday(self):
+        now = datetime(2026, 12, 27, 14, tzinfo=smard.BERLIN)
+        needed = smard.published_intervals(now)
+        path = self.setup_country("dk", "DK2", [{"t": t, "value": 20} for t in needed[:-96]])
+        monday = dict.fromkeys(needed[-96:], 12)
+        with patch.object(smard, "PRICE_ZONES", {"DK2": ("dk", "East")}), patch.object(
+            smard, "load_week", return_value={**monday, needed.stop: 99}
+        ) as fetch:
+            smard.fill_prices(self.directory, now)
+            fetch.assert_called_once_with("DK2", smard.week_start(needed[-1]))
+        rows = json.loads(path.read_text())["prices"]["DK2"]["rows"]
+        self.assertEqual([r["t"] for r in rows], list(needed))
 
     def test_provider_outage_or_backoff_preserves_existing_prices(self):
         for status in (429, 503):

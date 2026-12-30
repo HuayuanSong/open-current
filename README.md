@@ -191,7 +191,7 @@ Public charts flag substantial recent undercoverage of their existing ranges.
 
 **Denmark:** `ElectricityProdex5MinRealtime` and `CO2Emis`, with source UTC timestamps explicitly interpreted as UTC. CO₂ is Energinet's preliminary operational consumption intensity in g CO₂/kWh, not lifecycle g CO₂e/kWh. Great Belt exchange enters each area's derived load; `BornholmSE4` is excluded because Energinet already includes it in `ExchangeSweden`. Real-time estimates can contain uncorrected errors.
 
-**Prices** are day-ahead wholesale EUR/MWh, excluding taxes and retail charges. The current price expires at the end of its source interval. When a current or upcoming quarter hour is missing, the publisher checks the original SMARD market series for that zone. It fills gaps without replacing existing numeric prices or advancing the map timestamp. The fallback runs after forecast scoring, uses the same 15 public zones and skips missing or invalid values.
+**Prices** are day-ahead wholesale EUR/MWh, excluding taxes and retail charges. The current price expires at the end of its source interval. The publisher checks for missing quarter hours through the end of today and, from [12:55 Central European time](https://www.nordpoolgroup.com/en/trading/transition-to-15-minute-market-time-unit-mtu/faq/faq-premium-container/will-the-publication-time-of-results-change-after-the-sdac-15-minute-mtu-go-live/), through tomorrow. The SMARD fallback fills gaps across the same 15 public zones without overwriting numeric prices or advancing the map timestamp. Late auction results remain missing until published.
 
 ## Automation and hosting
 

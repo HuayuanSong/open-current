@@ -351,7 +351,8 @@ def main():
             result["prices"][zone] = {
                 "label": label,
                 "source": "Bundesnetzagentur | SMARD.de",
-                "rows": merge(old.get("rows", []), new, cutoff),
+                # Empty auction slots must not erase already published prices.
+                "rows": merge(old.get("rows", []), [r for r in new if number(r["value"])], cutoff),
                 "intervalMinutes": interval,
             }
         has_prices = has_prices or any(any(number(r.get("value")) for r in zone["rows"]) for zone in result["prices"].values())
