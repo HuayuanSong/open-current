@@ -194,3 +194,26 @@ test('elapsed targets keep their observations and never contribute to a forecast
   assert.equal(series.points[0].lower,null);
   assert.deepEqual(forecastStats(late,'DK1','solar'),{average:40,hours:1,peak:40,peakTime:late.times[1]});
 });
+
+import { priceSeries } from '../dist/forecast-model.js';
+
+test('price outlook expires, keeps negative and zero prices and never invents missing hours', () => {
+  const prices = {DK2: {published: [[0, 3], [HOUR, -12], [2*HOUR, null], [3*HOUR, 0]],
+    outlook: [[2*HOUR, 3], [3*HOUR, 5], [4*HOUR, 8], [73*HOUR, 11]]}};
+  const result = priceSeries(prices, 'DK2', false, HOUR + 20);
+  assert.deepEqual(result.points, [{ time: HOUR, observed: -12 }, {time: 2*HOUR}, {time: 3*HOUR, observed: 0}]);
+  assert.equal(result.available.length, 2);
+  assert.equal(priceSeries(prices, 'DK1', false, 0).points.length, 0);
+  assert.equal(priceSeries(prices, 'DK2', false, 5*HOUR).points.length, 0);
+  prices.released = true;
+  const preview = priceSeries(prices, 'DK2', false, HOUR).points;
+  assert.equal(preview.at(-1).predicted, 8);
+  assert.equal(preview[2].observed, 0);
+  assert.equal(preview[1].predicted, undefined);
+});
+
+test('price comparison excludes unmatched prices and forecasts issued after target', () => {
+  const prices = {DK2: {comparison: {issuedAt: new Date(HOUR).toISOString(),
+    pairs: [[0, 5, 6], [2*HOUR, 0, -4], [3*HOUR, null, 2]]}}};
+  assert.deepEqual(priceSeries(prices, 'DK2', true).available, [{time: 2*HOUR, observed: 0, predicted: -4}]);
+});

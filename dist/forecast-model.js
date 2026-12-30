@@ -142,3 +142,41 @@ export function forecastStats(record, area, target, cutoff = record?.issuedAt) {
   return { hours: eligible.length, average: eligible.reduce((sum, point) => sum + point.value, 0) / eligible.length,
     peak: peak.value, peakTime: peak.time };
 }
+
+// Auctions are indexed by interval start. Only expose matched trial values on
+// the comparison tab. Expire past hours even while a cached tab stays open.
+export function priceSeries(prices, area, comparing, now = Date.now()) {
+  const zone = prices?.[area];
+  const comparison = zone?.comparison;
+  const start = Math.floor(now / HOUR) * HOUR;
+  const pointsByTime = new Map();
+  if (comparing) {
+    for (const [time, observed, predicted] of comparison?.pairs || []) {
+      if (usable(time) && usable(observed) && usable(predicted) &&
+          Date.parse(comparison.issuedAt) < time && time < Date.parse(comparison.issuedAt) + 120 * HOUR) {
+        pointsByTime.set(time, { time, observed, predicted });
+      }
+    }
+  } else {
+    for (const [time, observed] of zone?.published || []) {
+      if (usable(time) && time >= start && time < start + 72 * HOUR && usable(observed)) {
+        pointsByTime.set(time, { time, observed });
+      }
+    }
+    const lastPublished = Math.max(...pointsByTime.keys());
+    if (prices?.released === true && lastPublished >= start) {
+      for (const [time, predicted, lower, upper] of zone?.outlook || []) {
+        if (usable(time) && time > lastPublished && time < start + 72 * HOUR && usable(predicted)) {
+          pointsByTime.set(time, { time, predicted, lower, upper });
+        }
+      }
+    }
+  }
+  const available = [...pointsByTime.values()].sort((a, b) => a.time - b.time);
+  if (!available.length) return { points: [], available };
+  const points = [];
+  for (let time = available[0].time; time <= available.at(-1).time; time += HOUR) {
+    points.push(pointsByTime.get(time) || { time });
+  }
+  return { points, available, issuedAt: comparing ? comparison.issuedAt : zone.issuedAt };
+}

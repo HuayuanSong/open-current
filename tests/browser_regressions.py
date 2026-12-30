@@ -123,6 +123,36 @@ class BrowserRegressions(unittest.TestCase):
         self.page.locator("#country-select").select_option("de")
         expect(self.page.locator("#country-code")).to_have_text("DE")
 
+    def test_price_panel_matches_auctions_and_restores_wind_controls(self):
+        data = fixture("forecasts.json")
+        h = 3600000
+        now = int(dt.datetime.now(dt.timezone.utc).timestamp() // 3600) * h
+        issued = dt.datetime.fromtimestamp((now-44*h)/1000, dt.timezone.utc).isoformat()
+        data["prices"] = {"DK2": {"published": [[now, -12], [now+h, 0], [now+2*h, 150]],
+                         "comparison": {"issuedAt": issued, "pairs": [[now, -12, -9], [now+h, 0, 1]]}},
+                         "DK1": {"published": [[now, 20]]}}
+        self.page.route("**/data/forecasts.json", lambda route: route.fulfill(json=data))
+        self.page.set_viewport_size({"width": 375, "height": 900})
+        self.load()
+        self.page.locator('[data-forecast-target="price"]').click()
+        expect(self.page.locator("#forecast-stats")).to_contain_text("€-12.00/MWh")
+        expect(self.page.locator("#forecast-stats")).to_contain_text("€150.00/MWh")
+        expect(self.page.locator(".forecast-options")).to_be_hidden()
+        self.assertFalse(self.page.locator("#forecast-chart .forecast-predicted").get_attribute("d"))
+        self.page.locator("#forecast-chart").press("ArrowRight")
+        expect(self.page.locator("#forecast-tooltip")).to_contain_text("€0.00/MWh")
+        self.page.locator('[data-forecast-view="comparison"]').click()
+        expect(self.page.locator("#forecast-stats")).to_contain_text("€2.00/MWh")
+        self.page.locator('[data-forecast-area="DK1"]').click()
+        expect(self.page.locator("#forecast-empty")).to_be_visible()
+        self.page.locator('[data-forecast-view="outlook"]').click()
+        expect(self.page.locator("#forecast-stats")).to_contain_text("€20.00/MWh")
+        self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        self.page.locator('[data-forecast-target="wind"]').click()
+        expect(self.page.locator(".forecast-options")).to_be_visible()
+        expect(self.page.locator("#forecast-observed-label")).to_have_text("Observed")
+        expect(self.page.locator("#forecast-download")).to_have_text("Download forecast ↓")
+
     def test_price_inspection_uses_market_interval_for_pointer_and_keyboard(self):
         country = fixture("countries/dk.json")
         start = 1794602700000
@@ -736,7 +766,7 @@ class BrowserRegressions(unittest.TestCase):
             "if (document.readyState === 'interactive') {"
             "document.querySelector('#forecast-transition-key')?.remove();"
             "document.querySelector('#forecast-previous-option')?.remove();"
-            "for (const id of ['forecast-previous-key','forecast-predicted-label','forecast-range-label','forecast-model-picker-label'])"
+            "for (const id of ['forecast-observed-label','forecast-previous-key','forecast-predicted-label','forecast-range-label','forecast-model-picker-label'])"
             " document.getElementById(id)?.remove();"
             "document.querySelector('#forecast-range-target')?.removeAttribute('id');}"
             "});"

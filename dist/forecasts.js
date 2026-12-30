@@ -1,5 +1,6 @@
 import {
   forecastState,
+  priceSeries,
   expired,
   chartSeries,
   forecastStats,
@@ -10,7 +11,7 @@ import {
   isolatedPoints,
   HOUR,
   usable,
-} from "./forecast-model.js?v=e2c35aaa7414";
+} from "./forecast-model.js?v=11fecfe394a9";
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -18,7 +19,8 @@ const d3 = window.d3;
 const previousToggle = $("#forecast-previous-toggle");
 const state = {
   area: "DK2",
-  target: "wind",
+  target: $('[data-forecast-target="price"]') && new URLSearchParams(location.search).get("forecast") === "price"
+    ? "price" : "wind",
   view: "outlook",
   comparisonModel: "auto",
   showPrevious: false,
@@ -29,6 +31,7 @@ try {
   state.range = localStorage.getItem("open-current-prediction-range") !== "off";
 } catch {}
 const names = {
+  price: "Wholesale price",
   wind: "Wind generation",
   solar: "Solar generation",
   load: "Electricity demand",
@@ -89,7 +92,96 @@ function comparisonPreference() {
   return payload?.windComparison?.[state.area]?.comparison ? state.comparisonModel : "previous";
 }
 
+const euro = (value) => usable(value) ? `€${value.toFixed(2)}/MWh` : "—";
+
+function renderPrices() {
+  const comparing = state.view === "comparison";
+  const { points, available, issuedAt } = priceSeries(payload?.prices, state.area, comparing);
+  const published = available.filter(p => usable(p.observed));
+  const estimated = available.some(p => usable(p.predicted));
+  const hasRange = points.some(hasPredictionRange);
+  const ready = available.length > 0;
+  let status = "Waiting for complete day-ahead prices.";
+  if (comparing) {
+    status = ready ? `Trial forecast issued ${utc(issuedAt)} · ${available.length} matched hours`
+      : "Waiting for the next auction to compare prices.";
+  } else if (ready) {
+    status = `Day-ahead prices available until ${utc(published.at(-1).time + HOUR)}`;
+    if (estimated) status += ` · Forecast issued ${utc(issuedAt)}`;
+  }
+  $("#forecast-status").dataset.status = ready || comparing ? "ready" : "unavailable";
+  text("#forecast-status", status);
+  text('[data-forecast-view="outlook"]', estimated && !comparing ? "72-hour outlook" : "Day-ahead prices");
+  text("#forecast-observed-label", "Published");
+  text("#forecast-predicted-label", "Model estimate");
+  $("#forecast-predicted-label").parentElement.hidden = !estimated;
+  $("#forecast-predicted-label").parentElement.classList.remove("wind-previous");
+  for (const id of ["previous-key", "previous-option", "comparison-model", "comparison-note", "explanation"]) {
+    $(`#forecast-${id}`).hidden = true;
+  }
+  $("#wind-matched-detail").hidden = true;
+  $(".forecast-options").hidden = !hasRange;
+  $("#forecast-range-key").hidden = !(state.range && hasRange);
+  $("#forecast-range-key").classList.remove("wind-previous");
+  $("#forecast-range-toggle").checked = state.range;
+  $("#forecast-range-toggle").disabled = !hasRange;
+  text(".range-action", "Show prediction range");
+  text("#forecast-range-label", "Prediction range");
+  $("#forecast-range-target").hidden = !hasRange;
+  text("#forecast-range-target", "80% coverage target");
+  $("#forecast-empty").hidden = ready;
+  text("#forecast-empty", comparing ? "Comparisons appear once auction results are published."
+    : "No upcoming full hours are available for this region.");
+  const stats = $("#forecast-stats");
+  stats.replaceChildren();
+  if (ready) {
+    const value = p => p.observed ?? p.predicted;
+    const extreme = (label, point) => stat(label, euro(value(point)),
+      utc(point.time) + (estimated && !comparing ? (usable(point.observed) ? " · Published" : " · Estimate") : ""));
+    const summary = comparing
+      ? stat("Mean absolute error", euro(d3.mean(available, p => Math.abs(p.predicted - p.observed))), "Matched hours only")
+      : stat("Average price", euro(d3.mean(available, value)), `${available.length} hourly prices`);
+    stats.append(extreme("Cheapest hour", d3.least(available, value)),
+      extreme("Most expensive hour", d3.greatest(available, value)), summary);
+  }
+  const note = $("#forecast-range-note");
+  note.classList.remove("undercoverage", "uncalibrated");
+  note.textContent = comparing
+    ? "Only estimates saved before the auction are compared with published prices."
+    : estimated ? "Dashed prices are model estimates beyond the latest auction."
+    : "The 72-hour model is in testing. Only published auction prices are shown here.";
+  if (points.length !== available.length) note.textContent += " Gaps indicate missing hours.";
+  text("#forecast-timing", "Hourly wholesale prices in EUR/MWh, excluding taxes and grid charges. Times mark hour starts in UTC.");
+  text("#forecast-download", "Download prices ↓");
+  $("#forecast-download").disabled = !ready;
+  draw(ready ? { issuedAt } : null, points);
+}
+
 function render() {
+  $$("[data-forecast-area]").forEach((button) =>
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.forecastArea === state.area),
+    ),
+  );
+  $$("[data-forecast-target]").forEach((button) =>
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.forecastTarget === state.target),
+    ),
+  );
+  $$("[data-forecast-view]").forEach((button) =>
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.forecastView === state.view),
+    ),
+  );
+  if (state.target === "price") return renderPrices();
+  text('[data-forecast-view="outlook"]', "48-hour outlook");
+  if ($("#forecast-observed-label")) text("#forecast-observed-label", "Observed");
+  text("#forecast-download", "Download forecast ↓");
+  if ($("#forecast-predicted-label")) $("#forecast-predicted-label").parentElement.hidden = false;
+  $(".forecast-options").hidden = false;
   const preference = comparisonPreference();
   const selectedPayload = viewPayload(payload, state.area, state.target, state.view, preference);
   const comparing = state.view === "comparison";
@@ -133,24 +225,6 @@ function render() {
       (trial.coverageReachable ? `Its coverage threshold is ${trial.requiredIssues} issues.` :
         `At most ${trial.maximumPossibleIssues} can still be issued in total. The ${trial.requiredIssues}-issue threshold is now unreachable. Outcomes continue to be recorded.`);
   }
-  $$("[data-forecast-area]").forEach((button) =>
-    button.setAttribute(
-      "aria-pressed",
-      String(button.dataset.forecastArea === state.area),
-    ),
-  );
-  $$("[data-forecast-target]").forEach((button) =>
-    button.setAttribute(
-      "aria-pressed",
-      String(button.dataset.forecastTarget === state.target),
-    ),
-  );
-  $$("[data-forecast-view]").forEach((button) =>
-    button.setAttribute(
-      "aria-pressed",
-      String(button.dataset.forecastView === state.view),
-    ),
-  );
   const modelPicker = $("#forecast-comparison-model");
   const canCompare = comparing && selectedPayload?.comparisonHasPrevious;
   if (previousToggle) {
@@ -344,12 +418,16 @@ function renderExplanation(record) {
 }
 
 function draw(record, points, selectedModel, showBoth) {
+  const isPrice = state.target === "price";
+  const format = isPrice ? euro : power;
+  const interval = time => hourInterval(isPrice ? time + HOUR : time);
+  const divisor = isPrice ? 1 : 1000;
   const svg = d3.select("#forecast-chart");
   svg.selectAll("*").remove();
   $("#forecast-tooltip").hidden = true;
   svg.on("pointermove pointerdown pointerleave keydown", null);
   const transition =
-    record && state.view === "outlook"
+    !isPrice && record && state.view === "outlook"
       ? forecastTransition(points, record.origin)
       : null;
   const transitionKey = $("#forecast-transition-key");
@@ -361,9 +439,8 @@ function draw(record, points, selectedModel, showBoth) {
     activeIndex = 0;
     return;
   }
-  svg
-    .append("title")
-    .text(`${names[state.target]} · ${state.area} · hourly power in gigawatts`);
+  activeIndex = 0;
+  svg.append("title").text(`${names[state.target]} · ${state.area} · ${isPrice ? "EUR/MWh" : "hourly power in gigawatts"}`);
   let forecastDescription = "Dashed blue lines show predictions.";
   if (showBoth) {
     forecastDescription = "The dashed blue line shows the current wind model and the dotted orange line shows the previous wind model.";
@@ -373,6 +450,7 @@ function draw(record, points, selectedModel, showBoth) {
   svg
     .append("desc")
     .text(
+      isPrice ? "Solid lines show published prices. Dashed lines indicate model estimates where available. Points mark hour starts. Use arrow keys to inspect hourly prices." :
       `Solid lines and dots show recorded readings. ${forecastDescription}${transition ? " The faint dotted line is a visual transition between consecutive observed and forecast hours." : ""}${state.range ? " Shading shows the selected forecast’s experimental 80%-target hourly prediction range, where available." : ""} Points mark hour ends. Use arrow keys to inspect each hourly average.`,
     );
   const margin = { top: 24, right: 24, bottom: 48, left: 58 };
@@ -380,7 +458,7 @@ function draw(record, points, selectedModel, showBoth) {
     .scaleUtc()
     .domain(d3.extent(points, (point) => new Date(point.time)))
     .range([margin.left, width - margin.right]);
-  const maxPower =
+  const maximum =
     d3.max(points, (point) =>
       Math.max(
         point.observed ?? 0,
@@ -389,9 +467,11 @@ function draw(record, points, selectedModel, showBoth) {
         state.range ? Math.max(point.upper ?? 0, point.alternateUpper ?? 0) : 0,
       ),
     ) || 1;
+  const minimum = isPrice ? d3.min(points, point =>
+    Math.min(0, point.observed ?? 0, point.predicted ?? 0, state.range ? point.lower ?? 0 : 0)) : 0;
   const y = d3
     .scaleLinear()
-    .domain([0, (maxPower / 1000) * 1.08])
+    .domain([minimum * 1.08, (maximum / divisor) * 1.08])
     .nice()
     .range([height - margin.bottom, margin.top]);
   const axis = svg.append("g").attr("class", "forecast-axis");
@@ -419,14 +499,14 @@ function draw(record, points, selectedModel, showBoth) {
     .attr("x", margin.left)
     .attr("y", 15)
     .attr("class", "forecast-unit")
-    .text("GW");
+    .text(isPrice ? "EUR/MWh" : "GW");
   if (state.range && points.some(hasPredictionRange)) {
     const band = d3
       .area()
       .defined(hasPredictionRange)
       .x((point) => x(point.time))
-      .y0((point) => y(point.lower / 1000))
-      .y1((point) => y(point.upper / 1000));
+      .y0((point) => y(point.lower / divisor))
+      .y1((point) => y(point.upper / divisor));
     svg
       .append("path")
       .datum(points)
@@ -452,15 +532,15 @@ function draw(record, points, selectedModel, showBoth) {
   }
   const predictions = showBoth ? ["current", "previous"].map(model => ({
     key: model === selectedModel ? "predicted" : "alternate", label: windLabels[model], model,
-  })) : [{key: "predicted", label: windLabels[selectedModel] || "Forecast", model: selectedModel}];
-  const series = [{key: "observed", label: "Observed"}, ...predictions];
+  })) : [{key: "predicted", label: isPrice ? "Model estimate" : windLabels[selectedModel] || "Forecast", model: selectedModel}];
+  const series = [{key: "observed", label: isPrice ? "Published" : "Observed"}, ...predictions];
   for (const {key, label, model} of series) {
     const modelClass = model ? ` wind-${model}` : "";
     const line = d3
       .line()
       .defined((point) => usable(point[key]))
       .x((point) => x(point.time))
-      .y((point) => y(point[key] / 1000));
+      .y((point) => y(point[key] / divisor));
     svg
       .append("path")
       .datum(points)
@@ -468,9 +548,9 @@ function draw(record, points, selectedModel, showBoth) {
       .attr("class", `forecast-line forecast-${key}${modelClass}`);
     svg.append("g").selectAll("circle")
       .data(isolatedPoints(points, key)).join("circle")
-      .attr("cx", point => x(point.time)).attr("cy", point => y(point[key] / 1000))
+      .attr("cx", point => x(point.time)).attr("cy", point => y(point[key] / divisor))
       .attr("r", 4).attr("class", `forecast-point forecast-${key}-point${modelClass}`)
-      .append("title").text(point => `${label}: ${power(point[key])} · ${hourInterval(point.time)}`);
+      .append("title").text(point => `${label}: ${format(point[key])} · ${interval(point.time)}`);
   }
   if (showBoth) svg.select(".forecast-line.forecast-predicted").raise();
   if (transition) {
@@ -506,9 +586,10 @@ function draw(record, points, selectedModel, showBoth) {
     const tooltip = $("#forecast-tooltip");
     tooltip.replaceChildren();
     const lines = [
-      hourInterval(point.time),
-      ...series.map(({key, label}) => `${label}: ${power(point[key])}`),
+      interval(point.time),
+      ...series.filter(({key}) => !isPrice || usable(point[key])).map(({key, label}) => `${label}: ${format(point[key])}`),
     ];
+    if (isPrice && lines.length === 1) lines.push("Price unavailable");
     if (showBoth && usable(point.predicted) && usable(point.alternate)) {
       const difference = selectedModel === "current" ? point.predicted - point.alternate : point.alternate - point.predicted;
       const amount = Math.abs(difference) < 1 ? "less than 1 MW" : `${Math.round(Math.abs(difference))} MW`;
@@ -517,7 +598,7 @@ function draw(record, points, selectedModel, showBoth) {
     if (state.range && hasPredictionRange(point)) {
       const rangeLabel = selectedModel ? `${windLabels[selectedModel]} range` : "80% target range";
       lines.push(
-        `${rangeLabel}: ${power(point.lower)} – ${power(point.upper)}`,
+        `${rangeLabel}: ${format(point.lower)} – ${format(point.upper)}`,
       );
     }
     if (transition?.some((endpoint) => endpoint.time === point.time)) {
@@ -575,8 +656,11 @@ $("#forecast-explanation-hour").addEventListener("change", (event) => {
 for (const key of ["area", "target", "view"]) {
   $$(`[data-forecast-${key}]`).forEach((button) =>
     button.addEventListener("click", () => {
-      state[key] =
-        button.dataset[`forecast${key[0].toUpperCase() + key.slice(1)}`];
+      const next = button.dataset[`forecast${key[0].toUpperCase() + key.slice(1)}`];
+      if (key === "target" && (state.target === "price") !== (next === "price")) {
+        state.view = "outlook";
+      }
+      state[key] = next;
       render();
     }),
   );
@@ -587,18 +671,28 @@ $$("[data-forecast-comparison-model]").forEach((button) =>
     render();
   }));
 $("#forecast-download").onclick = () => {
+  if (state.target === "price") {
+    const { available, issuedAt } = priceSeries(payload?.prices, state.area, state.view === "comparison");
+    if (available.length) download({ area: state.area, unit: "EUR/MWh", issuedAt,
+      hours: available.map(({ time, observed, ...other }) => ({ start: new Date(time).toISOString(), published: observed, ...other })) },
+      `open-current-prices-${state.area}.json`);
+    return;
+  }
   const selected = viewPayload(payload, state.area, state.target, state.view, comparisonPreference());
   const record = state.view === "comparison" ? selected?.comparison : selected?.latest;
-  if (!record) return;
+  if (record) download(record, `open-current-forecast-${record.origin.slice(0, 10)}.json`);
+};
+
+function download(record, filename) {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(record, null, 2)], { type: "application/json" }),
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = `open-current-forecast-${record.origin.slice(0, 10)}.json`;
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+}
 async function refresh() {
   if (document.hidden) return;
   try {

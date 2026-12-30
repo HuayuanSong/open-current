@@ -15,6 +15,7 @@ https://github.com/user-attachments/assets/8afeaeb2-197e-4cac-a450-31baab4c7a5b
 - Seven days of country history, a historical map slider, playback, and generation/demand, generation-share and price charts.
 - Day-ahead wholesale prices for **15 explicitly open bidding zones**, including DK1 and DK2. Country subdivisions remain separate; a zone is never presented as a national average.
 - Energinet’s preliminary five-minute power and operational consumption-CO₂ readings for West and East Denmark.
+- [Danish day-ahead prices](https://huayuansong.github.io/open-current/?forecast=price#forecasts) with the cheapest and most expensive published hours. A [72-hour price study](research/forecasting/prices/) compares saved estimates with later auction results. Future estimates remain off the chart pending validation.
 - Experimental 48-hour wind, solar and demand forecasts for DK1/DK2, with saved forecast-versus-observed comparisons and accuracy measured after issue.
 - Wind forecasts use current ECMWF/DMI weather and recent five-minute production readings. Solar and demand have optional 80%-target ranges (solar: daylight only); updated wind ranges are withheld after failed calibration checks. Demand also has audited LightGBM explanations.
 - Shareable views, downloadable country JSON, source attribution, and a full methodology panel.
@@ -67,6 +68,7 @@ flowchart TB
         inputs["Prepare DK1/DK2 forecast inputs<br/>Causal history + issued weather"]
         models["Isolated CPU model inference<br/>LightGBM · XGBoost · ridge<br/>Weather MLP · Chronos-2 · TinyTimeMixer"]
         blend["Fixed nine-family ensemble<br/>Wind, solar and demand · 48 hours"]
+        pricecheck["DK1 and DK2 price trial<br/>Scaled sparse regression, LightGBM and XGBoost<br/>72 unpublished hours"]
         evaluate["Archive forecasts and ranges<br/>Score against later observations"]
         windtest["Separate wind comparison<br/>Latest ECMWF + five-minute correction<br/>No automatic model promotion"]
         freshwind["Public wind update<br/>Refitted components + regional ECMWF/DMI mix<br/>Recent-power correction · separate issue archive"]
@@ -90,6 +92,10 @@ flowchart TB
     inputs -->|Observations| evaluate
     collect --> archive
     smard -->|Missing price intervals| archive
+    collect -->|Danish auction prices| pricecheck
+    smard -->|Recovered quarters| pricecheck
+    weather -->|Daily ECMWF run| pricecheck
+    pricecheck -->|Published hours and matched trial results| archive
     evaluate --> archive
     weather --> windtest
     collect -->|Five-minute wind observations| windtest
