@@ -4,9 +4,9 @@
 
 [Explore Open Current](https://huayuansong.github.io/open-current/) · [December audit and recovery](docs/code-review-2026-12-12.md)
 
-**25-second demo** · Watch Denmark switch from net exports to net imports, then compare forecast and observed demand in East Denmark.
+**36-second demo** · Find France’s cheapest forecast hour on the [72-hour price map](https://huayuansong.github.io/open-current/#prices), watch Denmark switch from net exports to net imports, and compare East Denmark’s demand forecast with actual readings.
 
-https://github.com/user-attachments/assets/8afeaeb2-197e-4cac-a450-31baab4c7a5b
+https://github.com/user-attachments/assets/f2114824-2543-4f39-8453-771a31ba1558
 
 ## What you can explore
 
