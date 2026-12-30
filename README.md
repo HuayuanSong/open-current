@@ -4,6 +4,10 @@
 
 [Explore Open Current](https://huayuansong.github.io/open-current/) · [December audit and recovery](docs/code-review-2026-12-12.md)
 
+**25-second demo** · Watch Denmark switch from net exports to net imports, then compare forecast and observed demand in East Denmark.
+
+https://github.com/user-attachments/assets/8afeaeb2-197e-4cac-a450-31baab4c7a5b
+
 ## What you can explore
 
 - A freely pannable, continuously zoomable map of Europe, with renewable share, low-carbon share and net imports.
