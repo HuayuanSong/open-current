@@ -18,7 +18,7 @@ def main():
         app.write_text(text)
     page = DIST / 'index.html'
     text = page.read_text()
-    for name in ['style.css', 'app.js', 'forecasts.js', 'icon.svg']:
+    for name in ['style.css', 'app.js', 'forecasts.js', 'icon.svg', 'mark.svg']:
         text = re.sub(re.escape(name) + r'(?:\?v=[a-f0-9]+)?', name + '?v=' + digest(name), text)
     page.write_text(text)
     print('Versioned app, stylesheet, icon and module imports.')

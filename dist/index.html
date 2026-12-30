@@ -10,64 +10,31 @@
     />
     <title>Open Current — Europe’s electricity, connected</title>
     <link rel="icon" href="icon.svg?v=6969a3192d60" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css?v=848c4002083e" />
+    <link rel="stylesheet" href="style.css?v=4cbd0ebd965e" />
     <script src="vendor/d3.v7.min.js" defer></script>
-    <script type="module" src="app.js?v=5b1b82508034"></script>
-    <script type="module" src="forecasts.js?v=25cbb4506ae7"></script>
+    <script type="module" src="app.js?v=2e9870626222"></script>
+    <script type="module" src="forecasts.js?v=645968a8d3fc"></script>
   </head>
   <body>
     <a class="skip-link" href="#explorer">Skip to electricity explorer</a>
-    <header class="site-header shell">
-      <a class="brand" href="#country=dk" aria-label="Open Current home"
-        ><img
-          src="icon.svg?v=6969a3192d60"
-          alt=""
-          width="36"
-          height="36"
-        /><span
-          >Open Current<span class="brand-sub">EUROPE’S ELECTRICITY</span></span
-        ></a
-      >
-      <nav aria-label="Main navigation">
-        <a class="nav-active" href="#explorer">Explore the grid</a
-        ><a href="#forecasts">Forecasts</a><button class="text-button" data-about>
-          About the data <span aria-hidden="true">↗</span></button
-        ><a
-          class="github-header"
-          href="https://github.com/HuayuanSong/open-current"
-          target="_blank"
-          rel="noopener noreferrer"
-          >GitHub <span aria-hidden="true">↗</span></a
-        >
-      </nav>
-    </header>
+    <div class="masthead">
+      <header class="site-header shell">
+        <a class="brand" href="#country=dk" aria-label="Open Current home"><img src="mark.svg?v=e21cb6b43bf5" alt="" width="34" height="34" />Open Current</a>
+        <nav aria-label="Main navigation">
+          <a href="#explorer" class="nav-active"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zm6-2v16m6-14v16"/></svg>Grid map</a>
+          <a href="#history"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>History</a>
+          <a href="#forecasts"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M6 14l5-6 4 3 6-7m0 0h-4m4 0v4"/></svg>Forecasts</a>
+        </nav>
+        <div class="utilities">
+          <button data-about aria-label="About the data"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-3-3-6-3-10-3V4c4 0 7 0 10 3 3-3 6-3 10-3v14c-4 0-7 0-10 3V7"/></svg><span>About the data</span></button>
+          <a class="github-header" href="https://github.com/HuayuanSong/open-current" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18 2 12l6-6m8 0 6 6-6 6M14 4l-4 16"/></svg><span>GitHub ↗</span></a>
+        </div>
+      </header>
+    </div>
     <main class="shell">
       <section class="intro" aria-labelledby="page-title">
-        <div>
-          <p class="eyebrow">
-            <span class="small-line"></span> EUROPE, CONNECTED
-          </p>
-          <h1 id="page-title">
-            Where our electricity<br /><em>comes together.</em>
-          </h1>
-        </div>
-        <div class="intro-copy">
-          <p>
-            Wind in the north. Sun in the south.<br />A grid that connects us
-            all.
-          </p>
-          <p class="muted">
-            Explore what powers each country, and the electricity<br
-              class="desktop-break"
-            />
-            flowing across its borders.
-          </p>
-          <div class="coverage">
-            <span class="status-dot"></span
-            ><span id="coverage">Loading public data…</span
-            ><span class="utc-label">All times UTC</span>
-          </div>
-        </div>
+        <h1 id="page-title">Europe’s electricity</h1>
+        <div class="coverage"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18m-9-9q-8 9 0 18 8-9 0-18"/></svg><span id="coverage">Loading public data…</span><span class="utc-label">All times UTC</span></div>
       </section>
       <div id="load-error" class="error-banner" role="alert" hidden></div>
       <section
@@ -90,9 +57,9 @@
                 Net imports
               </button>
             </div>
-            <label class="flow-toggle"
-              ><input type="checkbox" id="show-flows" checked /><span
-                >Show flows</span
+            <label class="flow-toggle" title="Show cross-border flows on the map"
+              ><input type="checkbox" id="show-flows" aria-label="Show cross-border flows on the map" checked /><span
+                >Flows</span
               ></label
             >
           </div>
@@ -116,7 +83,7 @@
                 aria-label="Reset map view"
                 title="Reset map view"
               >
-                ⌂
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5M3 4l6 6m12-1V4h-5m5 0-6 6M3 15v5h5m-5 0 6-6m12 1v5h-5m5 0-6-6"/></svg>
               </button>
             </div>
             <div
@@ -135,7 +102,7 @@
                 <i></i> No reading <span>Drag to move · scroll to zoom</span>
               </div>
             </div>
-            <span class="map-credit">Made with Natural Earth</span>
+            <span class="map-credit"><span>Drag to pan · Scroll to zoom &nbsp; / &nbsp; </span>Natural Earth</span>
           </div>
           <div class="timeline">
             <div class="timeline-top">
@@ -147,7 +114,7 @@
                 ▶
               </button>
               <div>
-                <span class="eyebrow">TRAVEL THROUGH TIME</span
+                <span class="eyebrow">MAP TIME</span
                 ><output id="time-label" for="time-slider"
                   >Latest available</output
                 >
@@ -191,8 +158,20 @@
               aria-label="Copy a link to this view"
               title="Copy a link to this view"
             >
-              ↗
+              <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l6-6m-5-1 2-2a5 5 0 1 1 7 7l-2 2m-3 3-2 2a5 5 0 1 1-7-7l2-2"/></svg>
             </button>
+          </div>
+          <div class="price-peek" id="price-peek">
+            <div class="price-heading">
+              <h3>Day-ahead price</h3>
+              <label class="sr-only" for="price-zone">Price area</label>
+              <select id="price-zone"></select>
+            </div>
+            <div class="price-number"><strong id="price-current">—</strong><span id="price-time"></span></div>
+            <figure id="price-trend" hidden>
+              <svg id="price-spark" viewBox="0 0 340 66" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <figcaption><span id="price-period">Past 24 hours</span><span id="price-extremes"></span></figcaption>
+            </figure>
           </div>
           <div class="country-main">
             <div>
@@ -229,20 +208,8 @@
             <p id="flow-time" class="fine-print"></p>
             <div id="flows-list" class="flows-list"></div>
             <p class="fine-print">
-              Arrows show physical power flows at the reported time, not the
-              route of an individual electron.
+              ↙ Imports &nbsp; &nbsp; ↗ Exports
             </p>
-          </div>
-          <div class="price-peek" id="price-peek">
-            <div>
-              <span class="eyebrow">DAY-AHEAD MARKET</span
-              ><strong id="price-current">—</strong>
-            </div>
-            <div>
-              <label class="sr-only" for="price-zone">Price area</label
-              ><select id="price-zone"></select
-              ><span class="muted" id="price-time"></span>
-            </div>
           </div>
           <div class="panel-bottom">
             <button class="text-button" data-about>
@@ -251,12 +218,12 @@
           </div>
         </aside>
       </section>
-      <section class="history-section" aria-labelledby="history-heading">
+      <section id="history" class="history-section" aria-labelledby="history-heading">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">THE BIGGER PICTURE</p>
+            <p class="eyebrow">HISTORY</p>
             <h2 id="history-heading">
-              A week on the grid <span id="chart-country">/ Denmark</span>
+              Past seven days <span id="chart-country">/ Denmark</span>
             </h2>
           </div>
           <div class="segmented chart-tabs" aria-label="Historical chart">
@@ -291,8 +258,8 @@
         aria-labelledby="denmark-heading"
       >
         <div class="danish-intro">
-          <p class="eyebrow">A CLOSER LOOK</p>
-          <h2 id="denmark-heading">Denmark, in five minutes.</h2>
+          <p class="eyebrow">REGIONAL DATA</p>
+          <h2 id="denmark-heading">Denmark in detail</h2>
           <p>
             Energinet’s preliminary five-minute readings for the two sides of
             the Great Belt.
@@ -306,8 +273,8 @@
       </section>
       <section id="forecasts" class="forecast-section" aria-labelledby="forecast-heading">
         <div class="section-heading forecast-heading">
-          <div><p class="eyebrow">WEATHER, MEET THE GRID</p><h2 id="forecast-heading">Denmark, looking ahead.</h2>
-            <p class="forecast-intro">Wind, solar and electricity demand. An hourly outlook up to 48 hours ahead.</p></div>
+          <div><p class="eyebrow">DENMARK</p><h2 id="forecast-heading">Electricity forecasts</h2>
+            <p class="forecast-intro">Hourly wind, solar and demand forecasts up to 48 hours ahead.</p></div>
           <span class="forecast-badge">Experimental</span>
         </div>
         <div class="forecast-surface">
@@ -338,7 +305,7 @@
           </div>
           <div class="forecast-options">
             <label id="forecast-previous-option" hidden><input id="forecast-previous-toggle" type="checkbox" aria-controls="forecast-chart forecast-comparison-model" /> Show previous model</label>
-            <label><input id="forecast-range-toggle" type="checkbox" checked aria-describedby="forecast-range-note" /> Show prediction range <span id="forecast-range-target">(80% target)</span></label>
+            <label><input id="forecast-range-toggle" type="checkbox" checked aria-describedby="forecast-range-note" /> <span class="range-action">Show prediction range</span><span id="forecast-range-target">(80% target)</span></label>
           </div>
           <div class="forecast-comparison-model" id="forecast-comparison-model" aria-label="Wind comparison model" hidden>
             <span id="forecast-model-picker-label">Show forecast</span>
@@ -396,7 +363,7 @@
       <section class="compare-section" aria-labelledby="compare-heading">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">DIFFERENT MIXES. ONE NETWORK.</p>
+            <p class="eyebrow">COUNTRY COMPARISON</p>
             <h2 id="compare-heading">Across Europe</h2>
           </div>
           <label class="sort-label"

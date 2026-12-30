@@ -22,7 +22,7 @@ const state = {
   metric: "lowCarbon",
   time: null,
   chart: "price",
-  panel: "mix",
+  panel: null,
   zone: null,
   showAll: false,
   flows: true,
@@ -58,13 +58,14 @@ defs
   .attr("fill", "none")
   .attr("stroke", "#204d45")
   .attr("stroke-width", 1.4);
+const graticule = svg.append("path").attr("class","grid-lines");
 const land = svg.append("g");
 const labelLayer = svg.append("g").attr("aria-hidden", "true");
 const flowLayer = svg.append("g").attr("aria-hidden", "true");
 const lowScale = d3
   .scaleLinear()
   .domain([0, 25, 50, 75, 100])
-  .range(["#e6e9c5", "#bbce91", "#7eaa71", "#43825a", "#154b42"])
+  .range(["#f2e9a2", "#bbda84", "#69c084", "#199679", "#075247"])
   .clamp(true);
 const netScale = d3
   .scaleLinear()
@@ -126,6 +127,7 @@ function initMap() {
     .on("zoom", (event) => {
       transform = event.transform;
       land.attr("transform", transform);
+      graticule.attr("transform", transform);
       renderMapOverlay();
       $("#map-tooltip").hidden = true;
     });
@@ -166,20 +168,16 @@ function resizeMap() {
   mapWidth = width;
   mapHeight = height;
   svg.attr("viewBox", `0 0 ${width} ${height}`);
-  projection = d3.geoMercator().scale(1).translate([0, 0]);
-  const a = projection([-13, 34]),
-    b = projection([35.5, 71.5]);
-  const scale = Math.min(
-    (width - 30) / (b[0] - a[0]),
-    (height - 64) / (a[1] - b[1]),
-  );
-  projection
-    .scale(scale)
-    .translate([
-      width / 2 - (scale * (a[0] + b[0])) / 2,
-      height / 2 + 15 - (scale * (a[1] + b[1])) / 2,
-    ]);
-  land.selectAll("path").attr("d", d3.geoPath(projection));
+  // Fit the European mainland without stretching the high latitudes.
+  const narrow = matchMedia("(max-width:620px)").matches;
+  projection = d3.geoConicConformal()
+    .parallels([43,62]).rotate([-12,0]).center([0,53])
+    .fitExtent([[12, narrow ? 38 : 14], [width-12, height-(narrow ? 68 : 15)]], {
+      type:"MultiPoint", coordinates:[[-10,36], [12,35], [35,36], [26,71.5]]
+    });
+  const path = d3.geoPath(projection);
+  graticule.attr("d", path(d3.geoGraticule().extent([[-85,10],[110,85]]).step([10,10])()));
+  land.selectAll("path").attr("d", path);
   zoom.extent([
     [0, 0],
     [width, height],
@@ -192,14 +190,14 @@ function renderMap() {
     .selectAll("path")
     .attr("fill", (d) => {
       const c = index.countries[d.properties.code];
-      if (!c) return "#d6ddd6";
+      if (!c) return "#d5deda";
       const summary = summaryAt(c, state.time),
         value = metricValue(summary, state.metric);
       return valid(value)
         ? state.metric === "net"
           ? netScale(value)
           : lowScale(value)
-        : "#d6ddd6";
+        : "#d5deda";
     })
     .classed("selected", (d) => d.properties.code === state.country);
   $("#map-title").textContent =
@@ -207,11 +205,11 @@ function renderMap() {
       ? "Net cross-border power flow"
       : `Share of ${state.metric === "lowCarbon" ? "low-carbon" : "renewable"} generation`;
   $("#map-subtitle").textContent =
-    `${state.time === null ? "Latest available readings" : "Last reading in the selected UTC hour"}${state.metric === "net" ? " · imports minus exports" : " · storage excluded"}`;
+    `${state.time === null ? "Latest available" : "Selected hour (UTC)"}${state.metric === "net" ? " · imports minus exports" : " · storage excluded"}`;
   $("#legend-low").textContent =
-    state.metric === "net" ? "−12 GW · export" : "0%";
+    state.metric === "net" ? "−12 GW" : "0%";
   $("#legend-high").textContent =
-    state.metric === "net" ? "+12 GW · import" : "100%";
+    state.metric === "net" ? "+12 GW" : "100%";
   $("#legend-ramp").style.background =
     state.metric === "net"
       ? "linear-gradient(to right,#638c91,#e7e9d4,#bb815a)"
@@ -259,14 +257,13 @@ function renderMapOverlay() {
     a.right > b.left &&
     a.top < b.bottom &&
     a.bottom > b.top;
+  const key = $(".map-legend");
   const occupied = [
-    { left: 0, top: 0, right: Math.min(400, mapWidth - 65), bottom: 94 },
+    { left: 0, top: 0, right: Math.min(276, mapWidth - 65), bottom: matchMedia("(max-width:620px)").matches ? 52 : 75 },
     { left: mapWidth - 65, top: 0, right: mapWidth, bottom: 165 },
     {
-      left: 0,
-      top: mapHeight - 95,
-      right: Math.min(290, mapWidth),
-      bottom: mapHeight,
+      left:key.offsetLeft - 4, top:key.offsetTop - 5,
+      right:key.offsetLeft + key.offsetWidth + 4, bottom:key.offsetTop + key.offsetHeight + 5,
     },
   ];
   const labels = labelLayer
@@ -282,11 +279,12 @@ function renderMapOverlay() {
     const countryName = index.countries[code].name;
     group
       .selectAll("text")
-      .data([0, 1])
+      .data(valid(value) ? [0, 1] : [0])
       .join("text")
       .attr("class", (n) => (n ? "map-label map-label-value" : "map-label"))
-      .attr("y", (n) => (n ? 19 : 0))
-      .style("font-weight", code === state.country ? 700 : 400)
+      .attr("y", (n) => (n ? 16 : 0))
+      .classed("map-focus", code === state.country)
+      .style("font-weight", n => code === state.country || n ? 700 : 500)
       .text((n) =>
         n
           ? valid(value)
@@ -298,6 +296,13 @@ function renderMapOverlay() {
             ? "UK"
             : countryName,
       );
+    group.selectAll("rect").remove();
+    if (code === state.country) {
+      const area = this.getBBox();
+      group.insert("rect",":first-child")
+        .attr("class","map-pin").attr("x",area.x-7).attr("y",area.y-3)
+        .attr("width",area.width+14).attr("height",area.height+6).attr("rx",6);
+    }
     const [x, y] = screenPoint(code),
       box = this.getBBox();
     const bounds = {
@@ -450,7 +455,10 @@ function play() {
 
 async function selectCountry(code, writeHash = true) {
   if (!index.countries[code]) return;
-  if (state.country !== code) state.zone = null;
+  if (state.country !== code) {
+    state.zone = null;
+    state.panel = null;
+  }
   state.country = code;
   if (writeHash) hashState();
   const request = ++countryRequest;
@@ -459,6 +467,10 @@ async function selectCountry(code, writeHash = true) {
   $("#country-time").textContent = "Loading readings…";
   $("#chart-country").textContent = "/ " + index.countries[code].name;
   countryData = null;
+  $(".country-main").hidden = true;
+  $(".country-panel").classList.remove("missing-generation");
+  $("#country-time").classList.remove("stale");
+  renderPanel();
   $("#download-data").disabled = true;
   $("#mix-list").innerHTML =
     '<p class="empty-note">Loading country readings…</p>';
@@ -502,6 +514,10 @@ function renderCountry() {
   const summary = { power, flows: flow },
     value = metricValue(summary, state.metric),
     time = timeFor(state.metric, summary);
+  const noGeneration = !power && state.metric !== "net";
+  $(".country-panel").classList.toggle("missing-generation", noGeneration);
+  $(".country-main").hidden = !valid(value) && !valid(power?.total);
+  $(".secondary-stat").hidden = !valid(power?.total);
   $("#detail-metric-label").textContent = metrics[state.metric];
   $("#detail-value").innerHTML = valid(value)
     ? state.metric === "net"
@@ -510,9 +526,10 @@ function renderCountry() {
     : "—";
   $("#generation-total").textContent = powerText(power?.total);
   $("#country-time").textContent = valid(time)
-    ? `${dateText(time)}${state.time === null ? " · " + ageText(time) : ""}`
+    ? `${dateText(time)}${state.time === null && !isStale(time) ? " · " + ageText(time) : ""}`
     : "No reading in this period";
   $("#country-time").classList.toggle("stale", isStale(time));
+  if (isStale(time)) $("#country-time").textContent += " · delayed";
   const fuels = Object.entries(power?.g || {})
     .filter(([key]) => key !== "storage")
     .sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1));
@@ -520,10 +537,12 @@ function renderCountry() {
   let story = "No complete generation reading is available for this period.";
   if (largest && valid(power.total) && power.total > 0)
     story = `${GROUPS[largest[0]].name} supplies ${fmt((100 * largest[1]) / power.total, 0)}% of reported generation.`;
-  if (valid(flow?.net))
-    story += ` ${flow.net >= 0 ? "Importing" : "Exporting"} ${powerText(Math.abs(flow.net))} net at ${new Date(flow.t).toISOString().slice(11, 16)} UTC.`;
-  if (isStale(time)) story = "Delayed reading. " + story;
-  $("#country-story").textContent = story;
+  if (valid(flow?.net) && state.metric !== "net")
+    story += ` ${flow.net >= 0 ? "Importing" : "Exporting"} ${powerText(Math.abs(flow.net))} net at ${dateText(flow.t)}.`;
+
+  $("#country-story").textContent = noGeneration
+    ? "Generation mix unavailable. Select another country to see its mix."
+    : state.metric === "net" ? "" : story;
   $("#mix-strip").innerHTML =
     valid(power?.total) && power.total > 0
       ? fuels
@@ -545,15 +564,20 @@ function renderCountry() {
         )
         .join("")
     : '<p class="empty-note">No generation data available for this period. Select another country on the map or from the country menu to explore its power mix.</p>';
-  $("#mix-note").textContent =
+  $("#mix-note").textContent = !mixRows.length ? "" :
     power?.missing?.length && !valid(power.total)
       ? `${power.missing.length} source series missing. Shares are withheld rather than treating missing data as zero.`
       : power?.missing?.length
         ? "Storage data are incomplete. Generation shares exclude storage discharge."
         : "Reported generation. Shares exclude storage discharge. Totals may differ from consumption.";
-  $("#flow-time").textContent = flow
-    ? `Physical flows · ${dateText(flow.t)}${isStale(flow.t) ? " · delayed" : ""}`
-    : "No border-flow reading in this period.";
+  if (flow && valid(flow.net)) {
+    const direction = flow.net < 0 ? "Net exports" : "Net imports";
+    $("#flow-time").innerHTML = `<strong>${direction} · ${esc(powerText(Math.abs(flow.net)))}</strong><span>${esc(dateText(flow.t))}${isStale(flow.t) ? " · delayed" : ""}</span>`;
+  } else {
+    $("#flow-time").textContent = flow
+      ? `Physical flows · ${dateText(flow.t)}${isStale(flow.t) ? " · delayed" : ""}`
+      : "No border-flow reading in this period.";
+  }
   $("#flows-list").innerHTML = flow
     ? flow.borders
         .slice()
@@ -573,15 +597,46 @@ function renderCountry() {
   renderChart();
 }
 function renderPanel() {
-  $("#mix-panel").hidden = state.panel !== "mix";
-  $("#flows-panel").hidden = state.panel !== "flows";
+  // Prefer available readings until a visitor chooses a tab.
+  const flow = readingAt(countryData?.flows, state.time);
+  const fallback = flow?.borders?.length &&
+    (state.metric === "net" || !readingAt(countryData?.power, state.time)) ? "flows" : "mix";
+  const active = countryData ? state.panel || fallback : "mix";
+  $("#mix-panel").hidden = active !== "mix";
+  $("#flows-panel").hidden = active !== "flows";
   $$("[data-panel]").forEach((b) =>
-    b.setAttribute("aria-pressed", b.dataset.panel === state.panel),
+    b.setAttribute("aria-pressed", b.dataset.panel === active),
   );
+}
+function renderPriceTrend(series, row) {
+  const figure = $("#price-trend");
+  figure.hidden = true;
+  if (!row) return;
+  const end = row.t + series.intervalMinutes * 60000;
+  const start = end - 24 * hourMs;
+  const rows = series.rows.filter(r => r.t >= start && r.t < end && valid(r.value));
+  if (rows.length < 2) return;
+  const points = priceSteps({ intervalMinutes: series.intervalMinutes, rows });
+  const [min, max] = d3.extent(points, p => p.v);
+  const x = d3.scaleLinear([start, end], [1, 334]);
+  const y = d3.scaleLinear([min, max], [58, 6]);
+  const path = generator => generator.defined(p => valid(p.v)).x(p => x(p.t)).curve(d3.curveStepAfter)(points);
+  const line = path(d3.line().y(p => y(p.v)));
+  const area = path(d3.area().y0(66).y1(p => y(p.v)));
+  const limits = `Low ${fmt(min, 2)} · High ${fmt(max, 2)}`;
+  $("#price-extremes").textContent = limits;
+  $("#price-period").textContent = rows.length * series.intervalMinutes < 1440 ? "24 hours · partial" : "Past 24 hours";
+  figure.setAttribute("aria-label", `Day-ahead prices in ${state.zone}, 24 hours ending at ${dateText(end)}. ${limits} euros per megawatt-hour. Missing intervals appear as gaps.`);
+  $("#price-spark").innerHTML = `<defs><linearGradient id="wash" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".17"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+    <path d="${area}" fill="url(#wash)"/>
+    <path d="${line}" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
+    <circle cx="334" cy="${y(row.value)}" r="4" fill="currentColor" stroke="#fff" stroke-width="1.5"/>`;
+  figure.hidden = false;
 }
 function renderPrice() {
   clearTimeout(priceTimer);
   if (!countryData || countryData.code !== state.country) {
+    $("#price-trend").hidden = true;
     $("#price-zone").innerHTML =
       "<option>Waiting for country readings</option>";
     $("#price-zone").disabled = true;
@@ -609,11 +664,12 @@ function renderCurrentPrice() {
   const series = countryData.prices[state.zone];
   const time = state.time === null ? Date.now() : state.time;
   const row = priceAt(series, time);
+  renderPriceTrend(series, row);
   $("#price-current").innerHTML = row
     ? `${fmt(row.value, 2)}<small>€/MWh</small>`
     : "—";
   $("#price-time").textContent = row
-    ? new Date(row.t).toISOString().slice(11, 16) + " UTC · wholesale"
+    ? dateText(row.t)
     : Object.keys(countryData.prices).length
       ? "No price for this interval"
       : "Coverage varies by bidding zone";
@@ -633,7 +689,7 @@ function chartSeries() {
     return [
       {
         label: state.zone || "Price",
-        color: "#a06c43",
+        color: "#078061",
         key: "price",
         rows: (countryData.prices[state.zone]?.rows || []).map((r) => ({
           t: r.t,
@@ -960,6 +1016,18 @@ function renderRanking() {
     : `Show all ${rows.length} countries ↓`;
 }
 function bindEvents() {
+  const links = $$(".site-header nav a");
+  const observeSections = () => {
+    const chosen = links.filter(a => $(a.hash)?.getBoundingClientRect().top <= 90).at(-1) || links[0];
+    if (chosen?.hasAttribute("aria-current")) return;
+    for (const a of links) {
+      a.classList.toggle("nav-active", a === chosen);
+      if (a === chosen) a.setAttribute("aria-current", "location");
+      else a.removeAttribute("aria-current");
+    }
+  };
+  window.addEventListener("scroll", observeSections, { passive: true });
+  observeSections();
   $("#country-select").onchange = (event) => selectCountry(event.target.value);
   $$("[data-metric]").forEach(
     (b) =>
@@ -1050,10 +1118,9 @@ function bindEvents() {
   window.addEventListener("hashchange", () => {
     if (!location.hash.includes("=")) return;
     stopPlaying();
-    Object.assign(
-      state,
-      parseState(location.hash, Object.keys(index.countries)),
-    );
+    const next = parseState(location.hash, Object.keys(index.countries));
+    if (next.country !== state.country) state.panel = null;
+    Object.assign(state, next);
     initTimeline();
     selectCountry(state.country, false);
   });
@@ -1080,10 +1147,10 @@ function renderCollection() {
   const collected = Date.parse(index.europeCollection?.collectedAt);
   const ageMinutes = (Date.now() - collected) / 60000;
   const warning = $("#load-error");
-  if (hoursOld > 2) {
+  if (ageMinutes > 150) {
+    warning.innerHTML = `<span>${hoursOld > 2 ? "Snapshot prepared " + esc(ageText(Date.parse(index.generatedAt))) + ". " : ""}<strong>Generation and flows delayed</strong><span class="warning-divider"> · </span>Last collected ${esc(dateText(collected))}<span class="warning-extra">. Prices, Danish readings and forecasts update separately.</span></span>`;
+  } else if (hoursOld > 2) {
     warning.textContent = `The last snapshot was prepared ${ageText(Date.parse(index.generatedAt))}. Every panel shows the time of its source reading.`;
-  } else if (ageMinutes > 150) {
-    warning.textContent = `European generation and cross-border flows are delayed. We last collected them at ${dateText(collected)}. Prices, Danish readings and forecasts update separately.`;
   } else {
     warning.hidden = true;
     return;

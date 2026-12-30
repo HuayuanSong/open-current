@@ -10,7 +10,7 @@ import {
   isolatedPoints,
   HOUR,
   usable,
-} from "./forecast-model.js?v=e8e44dbadd98";
+} from "./forecast-model.js?v=e2c35aaa7414";
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -231,6 +231,8 @@ function render() {
   $("#forecast-download").disabled = !record;
   const hasRange = points.some(hasPredictionRange);
   $("#forecast-range-toggle").disabled = !hasRange;
+  const action = $(".range-action");
+  if (action) action.textContent = hasRange ? "Show prediction range" : "Prediction range unavailable";
   $("#forecast-range-toggle").checked = state.range && hasRange;
   $("#forecast-range-key").hidden = !(state.range && hasRange);
   $("#forecast-range-key").classList.toggle("wind-previous", selectedModel === "previous");
@@ -362,9 +364,9 @@ function draw(record, points, selectedModel, showBoth) {
   svg
     .append("title")
     .text(`${names[state.target]} · ${state.area} · hourly power in gigawatts`);
-  let forecastDescription = "Dashed green lines show predictions.";
+  let forecastDescription = "Dashed blue lines show predictions.";
   if (showBoth) {
-    forecastDescription = "The dashed green line shows the current wind model and the dotted orange line shows the previous wind model.";
+    forecastDescription = "The dashed blue line shows the current wind model and the dotted orange line shows the previous wind model.";
   } else if (selectedModel === "previous") {
     forecastDescription = "The dotted orange line shows the previous wind forecast.";
   }
@@ -625,7 +627,11 @@ async function refresh() {
 let resizeTimer;
 new ResizeObserver(() => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(render, 80);
+  // A new viewBox changes the height. Redrawing for that event clears keyboard inspection.
+  const width = $("#forecast-chart-wrap").clientWidth;
+  if (width && $("#forecast-chart").viewBox.baseVal.width !== width) {
+    resizeTimer = setTimeout(render, 80);
+  }
 }).observe($("#forecast-chart-wrap"));
 refresh();
 setInterval(refresh, 5 * 60 * 1000);
